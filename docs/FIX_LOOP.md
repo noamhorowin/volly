@@ -43,3 +43,11 @@ Root causes found:
    team test). Next: libero colour in the profile; vote on full two-digit reads first.
 6. **Walking towards the net looks like a slow jump** (open): ankle rise against an 80th-percentile
    baseline over 2 s. Next: require a rise *and* a return within ~1 s.
+
+### 2026-12-19, set winners (ground truth from Noam: Ramat Aviv won sets 2 and 4)
+The automatic server scan gave the winner of all four sets 1-4 the wrong way round
+(RA, N, RA, N instead of N, RA, N, RA). An error that systematic is not noise. Leading suspect: the
+"near server" test (a person below the near end line 11-2 s before the rally) also fires for
+receivers standing deep, and for the server's teammates walking back after the previous point,
+so it picks up the receiving side too. Next: require a single isolated person behind the line,
+standing still with the ball at hand height, and check against the hand-counted set 5 first half.
