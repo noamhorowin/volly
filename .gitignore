@@ -1,0 +1,33 @@
+# Python environments - never commit
+.venv/
+venv/
+env/
+**/.venv/
+__pycache__/
+*.pyc
+pip/
+
+# Video, data and generated output (large)
+data/
+*.mp4
+*.mkv
+*.webm
+*.m4a
+highlights/
+report/
+gallery/
+*.npz
+*.csv
+!lineup*.csv
+
+# Models
+*.pt
+*.onnx
+
+# Logs, secrets, local settings
+setup_log.txt
+*.log
+.env
+*.key
+.idea/
+.vscode/

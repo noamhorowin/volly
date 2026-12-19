@@ -1,0 +1,11 @@
+ultralytics>=8.3
+easyocr
+yt-dlp
+opencv-python
+pandas
+numpy
+lap
+anthropic
+torchvision
+paddleocr
+scipy
