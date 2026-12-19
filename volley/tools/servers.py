@@ -35,7 +35,7 @@ out = []
 for r in rallies:
     s = float(r["start"])
     near, far = [], []
-    for dt in (-5, -4, -3, -2.5, -2, -1.5, -1, -0.5):
+    for dt in (-11, -9, -7, -5, -4, -3, -2):   # the server stands behind the line 4-10 s before the ball reaches the net
         cap.set(cv2.CAP_PROP_POS_MSEC, max(0, s + dt) * 1000)
         ok, fr = cap.read()
         if not ok:
@@ -44,11 +44,13 @@ for r in rallies:
         for b in res.boxes.xyxy.cpu().numpy():
             x1, y1, x2, y2 = b
             cx, foot = (x1 + x2) / 2, y2
-            if foot > near_y + 8 and cc[0][0] - 150 < cx < cc[1][0] + 150:
+            if foot > near_y - 5:                     # anywhere across the frame: servers stand far out to the corners
                 near.append(blue_frac(fr, b))
-            elif foot < far_y - 4 and cc[3][0] - 60 < cx < cc[2][0] + 60 and (y2 - y1) > 35:
+            elif foot < far_y - 4 and cc[3][0] - 60 < cx < cc[2][0] + 60 and 35 < (y2 - y1) < 120 and foot > far_y - 60:
+                # far server: a full-size player just behind the far line (not the bench / crowd further back)
                 far.append(blue_frac(fr, b))
-    side = "near" if len(near) > len(far) else ("far" if far else "?")
+    # near detection is reliable; far is the fallback (the far line is crowded with bench and staff)
+    side = "near" if len(near) >= 2 else ("far" if far else "?")
     vals = near if side == "near" else far
     team = "?" if not vals else ("US" if np.median(vals) > 0.15 else "THEM")
     out.append(dict(i=r["i"], start=s, side=side, team=team, n_near=len(near), n_far=len(far),
