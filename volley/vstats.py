@@ -540,9 +540,13 @@ def player_features(p, calib, fps):
     # A real jump lifts the whole body while its size in the image stays the same. Walking or
     # running AWAY from the camera also moves the feet up the image, but the body gets smaller
     # (perspective). So a rise only counts as a jump if the apparent height did not shrink.
-    h_now = p.y2 - p.y1
-    h_ref = h_now.rolling(int(2 * fps), min_periods=1).median()
-    same_size = (h_now / h_ref).between(0.9, 1.12)
+    # body size from the TORSO (shoulders to hips), not the box: raising the arms to block makes the box
+    # ~25% taller, which made every block jump look like "body grew" and got thrown away.
+    sh_y = (p.k5_y + p.k6_y) / 2; hip_y = (p.k11_y + p.k12_y) / 2
+    ok_kp = p[["k5_c", "k6_c", "k11_c", "k12_c"]].min(axis=1) > 0.3
+    torso = (hip_y - sh_y).where(ok_kp)
+    t_ref = torso.rolling(int(2 * fps), min_periods=1).median()
+    same_size = ((torso / t_ref).between(0.85, 1.18)) | ~ok_kp
     p["jump"] = ((base - ank) / H).where(same_size, 0.0)           # fraction of body height
     head = p.k0_y.where(p.k0_c > 0.3, p.y1 + 0.08 * (p.y2 - p.y1))
     p["arms_up"] = p[["k9_y", "k10_y"]].min(axis=1) < head
@@ -563,10 +567,15 @@ def cmd_events(a):
     pt = pd.read_csv(a.player_tracks, dtype={"number": str})
     if a.number:
         pt = pt[pt.number == str(a.number)]
-    fps = 1 / np.median(np.diff(d.drop_duplicates("frame").t))
+    fps = 1 / np.median(np.diff(d.drop_duplicates("frame").t))          # processed frames per second
+    fr_u = d.drop_duplicates("frame")
+    vfps = float(np.median(np.diff(fr_u.frame)) / np.median(np.diff(fr_u.t)))   # VIDEO frames per second
+    step = max(1, int(round(vfps / fps)))                               # = --stride used in track
+    # ball windows are in video frame numbers; with --stride the ball exists only every `step` frames,
+    # so windows written for 30 fps ("next 0.5 s" = fps/2 frames) found nothing and no attack/set was ever seen.
 
     def ball_near(fr, pts, rad):
-        for f in range(fr - 2, fr + 3):
+        for f in range(fr - 2 * step, fr + 2 * step + 1):
             if f in ball.index:
                 bx, by = ball.loc[f, ["x", "y"]]
                 if any(math.hypot(bx - x, by - y) < rad for x, y in pts):
@@ -574,8 +583,8 @@ def cmd_events(a):
         return False
 
     def ball_dir_after(fr):
-        seg = ball.loc[fr + 1: fr + int(0.5 * fps)]
-        if len(seg) < 3:
+        seg = ball.loc[fr + 1: fr + int(0.5 * vfps)]
+        if len(seg) < 2:
             return None
         return seg.x.iloc[-1] - seg.x.iloc[0], seg.y.iloc[-1] - seg.y.iloc[0]
 
@@ -586,12 +595,12 @@ def cmd_events(a):
     def ball_landing(fr):
         """image point where the ball's flight after contact ends: bounce/contact (y-velocity flips
         from going down-screen to up) or the last point before it is lost."""
-        seg = ball.loc[fr + 1: fr + int(2.0 * fps)]
+        seg = ball.loc[fr + 1: fr + int(2.0 * vfps)]
         if len(seg) < 3:
             return None
         ys, fs = seg.y.values, seg.index.values
         for i in range(1, len(seg) - 1):
-            if fs[i + 1] - fs[i] > 0.4 * fps:                # lost
+            if fs[i + 1] - fs[i] > 0.4 * vfps:                # lost
                 return seg.x.iat[i], ys[i]
             if ys[i] - ys[i - 1] > 0 and ys[i + 1] - ys[i] < -2:   # was moving down-screen, now up: hit floor/player
                 return seg.x.iat[i], ys[i]

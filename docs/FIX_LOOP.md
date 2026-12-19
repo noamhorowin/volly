@@ -23,3 +23,23 @@ The goal is that the stats for one player (#5, Noam) are right in all five sets 
 3. Fix the cause in code, not the threshold for one example. Re-check on a *different* set so the fix isn't tuned to the case it was made for.
 4. Commit with what was wrong and the before/after numbers, and push.
 5. Repeat.
+
+## Log
+### 2026-12-19, set 1, player #5 (first automatic run vs 4K hand verdicts)
+Result: 0 events detected for #5; the hand count has 4 block situations, 2 double blocks closed.
+Root causes found:
+1. **Jump thrown away when the arms go up** (fixed): the "same body size" check used the box height,
+   which grows ~25% when a player raises his arms to block. Now uses the torso (shoulders to hips).
+2. **Ball windows in the wrong frame rate** (fixed): with `track --stride 5` the ball exists every 5th
+   video frame, but `events` looked for it in the next `fps/2` frames using the processed fps (6),
+   i.e. 3 video frames, where there never is a ball. Windows now use the video frame rate.
+3. **Players at the net disappear during blocks** (open): at 14:05 and 14:59 the two blocking players
+   are not detected at all. Likely non-max suppression merging our blocker with the opponent hitter
+   across the net, plus low confidence on jumping poses. Next: `--iou 0.8`, `--imgsz 1280` on rally
+   windows only, and re-track.
+4. **Generic ball detector sees the ball in 442 of ~7,700 frames** (open, known): attack/set/reception
+   rules need the ball. Next: volleyball-specific detector (WASB / fine-tuned YOLO).
+5. **Jersey OCR**: "13" stored as #3 on one track; libero #4 never assigned (white shirt fails the blue
+   team test). Next: libero colour in the profile; vote on full two-digit reads first.
+6. **Walking towards the net looks like a slow jump** (open): ankle rise against an 80th-percentile
+   baseline over 2 s. Next: require a rise *and* a return within ~1 s.
