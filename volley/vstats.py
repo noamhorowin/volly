@@ -23,6 +23,29 @@ import argparse, json, math, os, subprocess, sys
 from collections import Counter, defaultdict
 
 import numpy as np
+import pathlib
+
+# ultralytics looks for a .git folder in every parent of its install path; a folder it may not read
+# (e.g. C:\Users\<you>\.git locked by a sandbox) raises PermissionError and kills the import.
+# Treat "can't look" as "not there".
+_exists = pathlib.Path.exists
+def _safe_exists(self, *a, **k):
+    try:
+        return _exists(self, *a, **k)
+    except PermissionError:
+        return False
+pathlib.Path.exists = _safe_exists
+
+# Some Python wrappers replace os.mkdir with a 1-2 argument version, which breaks pathlib.mkdir on
+# Python 3.10 (it passes 3). Route Path.mkdir through os.makedirs instead - same result.
+def _mkdir(self, mode=0o777, parents=False, exist_ok=False):
+    if parents:
+        os.makedirs(self, exist_ok=exist_ok)
+    else:
+        if exist_ok and os.path.isdir(self):
+            return
+        os.mkdir(self)
+pathlib.Path.mkdir = _mkdir
 
 # --------------------------------------------------------------------------
 # player profile (edit or pass --profile json)
@@ -209,6 +232,10 @@ def make_ocr(engine, gpu=False):
         except Exception as e:
             print("PaddleOCR not available, falling back to EasyOCR:", e)
     import easyocr
+    # use models shipped next to this script if present (no internet needed)
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "ocr")
+    if os.path.isdir(here):
+        return easyocr.Reader(["en"], gpu=gpu, model_storage_directory=here, download_enabled=False)
     return easyocr.Reader(["en"], gpu=gpu)
 
 def cmd_track(a):
@@ -271,11 +298,22 @@ def cmd_track(a):
 
     fi = -1
     ref_small, shifts = None, []
+    if a.start > 0:                       # jump to the requested part of the video
+        fi = int(a.start * fps) - 1
+        cap.set(cv2.CAP_PROP_POS_FRAMES, fi + 1)
+    end_f = int(a.end * fps) if a.end > 0 else None
     while True:
+        if a.stride > 1 and (fi + 1) % a.stride:   # skip frames cheaply (decode only every stride-th)
+            if not cap.grab():
+                break
+            fi += 1
+            continue
         ok, frame = cap.read()
         if not ok:
             break
         fi += 1; t = fi / fps
+        if end_f is not None and fi > end_f:
+            break
         # camera movement check: phase correlation against the first frame, every ~10 s
         if fi % int(10 * fps) == 0:
             sm = cv2.cvtColor(cv2.resize(frame, (480, 270)), cv2.COLOR_BGR2GRAY).astype(np.float32)
@@ -303,7 +341,7 @@ def cmd_track(a):
                 j = int(br.boxes.conf.argmax()); bx = br.boxes.xyxy[j].cpu().numpy()
                 yolo_ball[fi] = ((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2, (bx[2] - bx[0]) / 2,
                                  float(br.boxes.conf[j]))
-        if a.ball_method in ("classic", "both"):
+        if a.ball_method in ("classic", "both") and a.stride == 1:   # classic needs consecutive frames
             g = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             grays.append(g); grays = grays[-3:]
             if len(grays) == 3:
@@ -1316,6 +1354,8 @@ def main():
     s.add_argument("--ocr-engine", default="paddle", choices=["paddle", "easy"])
     s.add_argument("--ocr-every", type=int, default=5); s.add_argument("--no-ocr", action="store_true")
     s.add_argument("--gpu", action="store_true"); s.add_argument("--profile")
+    s.add_argument("--stride", type=int, default=1, help="process every n-th frame (CPU: 5 = 6 fps for 30 fps video)")
+    s.add_argument("--start", type=float, default=0, help="start time in seconds"); s.add_argument("--end", type=float, default=0, help="end time in seconds (0 = to the end)")
     s.add_argument("--tracks", default="tracks.csv"); s.add_argument("--ball", default="ball.csv")
     s.set_defaults(f=cmd_track)
     s = sp.add_parser("identify"); s.add_argument("--tracks", default="tracks.csv"); s.add_argument("--video")

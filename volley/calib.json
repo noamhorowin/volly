@@ -1,0 +1,11 @@
+{
+ "net_top": [[515, 488], [1340, 478]],
+ "net_floor_left": [515, 584],
+ "our_side_point": [960, 700],
+ "near_baseline_y": 830,
+ "far_baseline_y": 498,
+ "court_corners": [[238, 833], [1600, 812], [1180, 498], [660, 500]],
+ "far_roi": [365, 250, 1125, 334],
+ "frame_size": [1920, 1080],
+ "note": "picked by Claude from frame at 700 s (11:40) of the 1080p video; RA on the near side in set 1"
+}

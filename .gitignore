@@ -31,3 +31,8 @@ setup_log.txt
 *.key
 .idea/
 .vscode/
+
+models/
+.yolo_cfg/
+*.pth
+*.jpg
