@@ -36,6 +36,14 @@ from image pixels to court metres: x runs across 0–9 and y along 0–18, with 
   track, so a few misreads don't matter.
 - **Ball:** a generic YOLO "sports ball" detector, and/or the classic tracker in `ball.py`
   (3-frame differencing → candidates → constant-acceleration track linking → split at contacts).
+- **Zoom (`zoom.py`, `--zoom`):** the decisive actions happen in a ~1100×500 px band around the
+  net where 4–8 players overlap. Full-frame inference shrinks it, and NMS deletes one of two
+  overlapping players. The zoom pass runs pose on overlapping 4K tiles of that band (players 2–3× bigger),
+  maps the results back, and merges them with the full-frame detections using box overlap AND
+  skeleton distance (`merge`). Tracking IDs come from ultralytics' BYTETracker fed with the merged
+  boxes (`make_tracker`, `track_step`). Ball: constant-velocity prediction → small 4K window →
+  detector; full frame only after `ball_lost` misses. `tools/zoom_tune.py` grid-searches tile size,
+  overlap, NMS IoU, confidence and the merge threshold against `eval/zoom_gt_*.json`.
 - **Camera movement:** phase correlation against the first frame every 10 s, with a warning if it moved.
 
 ### 3. Identification (`identify`)

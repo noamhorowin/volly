@@ -1,0 +1,2 @@
+{"tile": 640, "overlap": 0.25, "tile_imgsz": 640, "conf": 0.15, "iou": 0.85, "dup_iou": 0.45, "dup_kp": 0.08,
+ "ball_win": 160, "ball_imgsz": 640, "ball_conf": 0.10, "ball_lost": 6, "refine_margin": 0.3, "hi_scale": 2.0, "band": null}

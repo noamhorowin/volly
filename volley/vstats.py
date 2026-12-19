@@ -272,45 +272,76 @@ def cmd_track(a):
             return []
         Bx = res.boxes.xyxy.cpu().numpy(); I = res.boxes.id.int().cpu().numpy()
         C = res.boxes.conf.cpu().numpy(); K = res.keypoints.data.cpu().numpy().copy()
-        boxes = []
+        rows = []
         for b, tid, c, kp in zip(Bx, I, C, K):
             if (b[3] - b[1]) / sx < min_h:            # height in original pixels
                 continue
             b = b / sx + [ox, oy, ox, oy]             # back to full-frame coordinates
             kp[:, 0] = kp[:, 0] / sx + ox; kp[:, 1] = kp[:, 1] / sx + oy
+            rows.append((int(tid) + tid_off, b, float(c), kp))
+        return write_rows(rows, frame, fi, t, view)
+
+    def write_rows(rows, frame, fi, t, view, hi=None, hs=1.0):
+        """rows: (tid, box, conf, kp) in 1080p coords. With hi (the same frame in higher resolution,
+        hs = hi px per frame px) colours and the jersey number are read from the hi-res pixels."""
+        boxes = []
+        src, k = (hi, hs) if hi is not None else (frame, 1.0)
+        for tid, b, c, kp in rows:
             torso, shorts, shoes = body_regions(kp, b)
-            tc = crop(frame, *torso)
+            sc = lambda r: [v * k for v in r]
+            tc = crop(src, *sc(torso))
             shirt = hsv_frac(tc, *prof["shirt_hsv"])
-            sh = hsv_frac(crop(frame, *shorts), *prof["shorts_hsv"])
-            so = hsv_frac(crop(frame, *shoes), *prof["shoes_hsv"])
+            sh = hsv_frac(crop(src, *sc(shorts)), *prof["shorts_hsv"])
+            so = hsv_frac(crop(src, *sc(shoes)), *prof["shoes_hsv"])
             txt, oc = "", 0.0
             if reader is not None and shirt > 0.25 and fi % a.ocr_every == 0 and tc is not None:
-                big = cv2.resize(tc, None, fx=3 * (1 if view == "near" else 2), fy=3 * (1 if view == "near" else 2),
-                                 interpolation=cv2.INTER_CUBIC)
+                f = max(1.0, (3 if view == "near" else 6) / k)
+                big = cv2.resize(tc, None, fx=f, fy=f, interpolation=cv2.INTER_CUBIC)
                 for _, s_, p in reader.readtext(big, allowlist="0123456789", detail=1):
                     if p > oc and 1 <= len(s_) <= 2:
                         txt, oc = s_, p
-            wt.writerow([fi, f"{t:.3f}", int(tid) + tid_off, *[f"{v:.1f}" for v in b], f"{c:.2f}",
+            wt.writerow([fi, f"{t:.3f}", tid, *[f"{v:.1f}" for v in b], f"{c:.2f}",
                          f"{shirt:.3f}", f"{sh:.3f}", f"{so:.3f}", txt, f"{oc:.2f}", view,
                          *[f"{v:.1f}" if j % 3 < 2 else f"{v:.2f}" for j, v in enumerate(kp.flatten())]])
             boxes.append(b)
         return boxes
+
+    # optional zoom (zoom.py): the same frame from a higher-resolution copy of the video,
+    # pose on tiles of the net band + ball search window. Frame numbers of both files must match.
+    zm = tracker_z = cap_hi = None
+    if a.zoom:
+        import zoom as Z
+        cap_hi = cv2.VideoCapture(a.video_hi) if a.video_hi else None
+        zcfg = Z.ZoomConfig(**json.load(open(a.zoom_config))) if a.zoom_config else Z.ZoomConfig()
+        zcfg.conf, zcfg.iou = a.conf, a.iou
+        if calib.get("net_top"):
+            zcfg.band = Z.band_from_calib(calib)
+        zm = Z.Zoomer(pose_near, ballm, zcfg)
+        tracker_z = Z.make_tracker(fps / max(1, a.stride))
 
     fi = -1
     ref_small, shifts = None, []
     if a.start > 0:                       # jump to the requested part of the video
         fi = int(a.start * fps) - 1
         cap.set(cv2.CAP_PROP_POS_FRAMES, fi + 1)
+        if cap_hi is not None:
+            cap_hi.set(cv2.CAP_PROP_POS_FRAMES, fi + 1)
     end_f = int(a.end * fps) if a.end > 0 else None
     while True:
         if a.stride > 1 and (fi + 1) % a.stride:   # skip frames cheaply (decode only every stride-th)
             if not cap.grab():
                 break
+            if cap_hi is not None:
+                cap_hi.grab()
             fi += 1
             continue
         ok, frame = cap.read()
         if not ok:
             break
+        hi = None
+        if cap_hi is not None:
+            okh, hi = cap_hi.read()
+            hi = hi if okh else None
         fi += 1; t = fi / fps
         if end_f is not None and fi > end_f:
             break
@@ -325,9 +356,17 @@ def cmd_track(a):
                 shifts.append((round(t, 1), round(dx, 1), round(dy, 1)))
                 if abs(dx) > 15 or abs(dy) > 15:
                     print(f"WARNING camera moved by ({dx:.0f},{dy:.0f}) px at {t:.0f}s - re-run calibrate from there")
-        rn = pose_near.track(frame, persist=True, tracker=a.tracker, classes=[0], conf=0.25,
-                             imgsz=a.imgsz, verbose=False)[0]
-        write_people(rn, frame, fi, t, "near")
+        if zm is not None:
+            hi_ = hi if hi is not None else frame
+            zm.cfg.hi_scale = hi_.shape[1] / frame.shape[1]
+            dets = zm.people(hi_, frame, full_imgsz=a.imgsz)
+            dets = [d for d in dets if d[0][3] - d[0][1] >= a.min_h]
+            rows = [(tid, d[0], d[1], d[2]) for tid, d in Z.track_step(tracker_z, dets) if tid >= 0]
+            write_rows(rows, frame, fi, t, "near", hi=hi, hs=zm.cfg.hi_scale)
+        else:
+            rn = pose_near.track(frame, persist=True, tracker=a.tracker, classes=[0], conf=a.conf,
+                                 iou=a.iou, imgsz=a.imgsz, verbose=False)[0]
+            write_people(rn, frame, fi, t, "near")
         if roi:
             x, y, w, h = map(int, roi)
             sub = cv2.resize(frame[y:y + h, x:x + w], None, fx=a.far_scale, fy=a.far_scale,
@@ -335,7 +374,11 @@ def cmd_track(a):
             rf = pose_far.track(sub, persist=True, tracker=a.tracker, classes=[0], conf=0.2,
                                 imgsz=a.imgsz, verbose=False)[0]
             write_people(rf, frame, fi, t, "far", sx=a.far_scale, ox=x, oy=y, tid_off=100000, min_h=a.far_min_h)
-        if ballm is not None:
+        if zm is not None and ballm is not None:
+            bz = zm.ball(hi if hi is not None else frame, frame, full_imgsz=a.imgsz)
+            if bz is not None:
+                yolo_ball[fi] = bz[:4]
+        elif ballm is not None:
             br = ballm.predict(frame, classes=[32], conf=a.ball_conf, imgsz=a.imgsz, verbose=False)[0]
             if len(br.boxes):
                 j = int(br.boxes.conf.argmax()); bx = br.boxes.xyxy[j].cpu().numpy()
@@ -1365,6 +1408,11 @@ def main():
     s.add_argument("--gpu", action="store_true"); s.add_argument("--profile")
     s.add_argument("--stride", type=int, default=1, help="process every n-th frame (CPU: 5 = 6 fps for 30 fps video)")
     s.add_argument("--start", type=float, default=0, help="start time in seconds"); s.add_argument("--end", type=float, default=0, help="end time in seconds (0 = to the end)")
+    s.add_argument("--conf", type=float, default=0.15, help="person confidence (0.25 lost blockers at the net)")
+    s.add_argument("--iou", type=float, default=0.85, help="NMS IoU; high keeps players who overlap across the net")
+    s.add_argument("--zoom", action="store_true", help="second look on the same frame: pose on 4K tiles of the net band, ball window (zoom.py)")
+    s.add_argument("--video-hi", help="higher-resolution copy of the same video for --zoom (e.g. the 4K download)")
+    s.add_argument("--zoom-config", help="json with zoom.ZoomConfig fields (from tools/zoom_tune.py)")
     s.add_argument("--tracks", default="tracks.csv"); s.add_argument("--ball", default="ball.csv")
     s.set_defaults(f=cmd_track)
     s = sp.add_parser("identify"); s.add_argument("--tracks", default="tracks.csv"); s.add_argument("--video")

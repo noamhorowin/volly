@@ -1,0 +1,12 @@
+{
+  "video_hi": "data/game_4k_video.mp4",
+  "calib": "calib.json",
+  "note": "Moments of set 1 (Ramat Aviv vs Maccabi Netanya, 17/12/2026) checked by hand on 4K frames. blue = Ramat Aviv players jumping with arms up at the net in the window; opp = Netanya players doing the same. Times in seconds of the video.",
+  "windows": [
+    {"t0": 352.6, "t1": 353.8, "what": "#5 two-hand block, centre",              "blue": 1, "opp": 1},
+    {"t0": 777.6, "t1": 778.4, "what": "#7 single block, right",                 "blue": 1, "opp": 1},
+    {"t0": 840.4, "t1": 841.2, "what": "#5 quick attack, centre-left",           "blue": 1, "opp": 1},
+    {"t0": 844.5, "t1": 845.5, "what": "#5 + #7 double block",                   "blue": 2, "opp": 1},
+    {"t0": 898.6, "t1": 899.6, "what": "#5 + #8 double block",                   "blue": 2, "opp": 1}
+  ]
+}

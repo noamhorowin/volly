@@ -80,6 +80,19 @@ Detects people with YOLO11-pose, follows them with ByteTrack, finds the ball, an
 | `--calib` | `calib.json` | set `far_roi` to `null` to skip the far-court pass (2–3× faster) |
 | `--tracks` / `--ball` | `tracks.csv` / `ball.csv` | output files |
 | `--gpu` | off | run models on CUDA |
+| `--conf` | 0.15 | person confidence. 0.25 lost blockers who are half hidden at the net |
+| `--iou` | 0.85 | NMS overlap. High keeps our blocker and their hitter as two people |
+| `--zoom` | off | second, high-resolution look at the same frame (see below) |
+| `--video-hi` | none | higher-resolution copy of the same video for `--zoom` (e.g. the 4K download) |
+| `--zoom-config` | none | JSON with `zoom.ZoomConfig` fields, e.g. the best row of `tools/zoom_tune.py` |
+
+**Zoom.** With `--zoom --video-hi game_4k.mp4` every frame is first looked at whole (1080p), then
+the net band is cut out of the 4K copy of the same frame in overlapping tiles and pose runs on
+each tile at full size. Duplicates are removed by comparing skeletons, not only boxes, so two
+players who overlap across the net stay two people. The ball is searched in a small 4K window
+around where it should be (last position + velocity) and only in the full frame when lost.
+Tune the settings for a new gym or camera with
+`python tools/zoom_tune.py eval/zoom_gt_set1.json` (a JSON of hand-checked moments; see the file).
 
 ### `identify [--tracks tracks.csv] [--video V] [--number 5] [--reid] [--out player_tracks.csv]`
 Decides which tracks belong to your team (by shirt colour, `--team-thr`) and which number each

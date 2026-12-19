@@ -51,3 +51,29 @@ The automatic server scan gave the winner of all four sets 1-4 the wrong way rou
 receivers standing deep, and for the server's teammates walking back after the previous point,
 so it picks up the receiving side too. Next: require a single isolated person behind the line,
 standing still with the ball at hand height, and check against the hand-counted set 5 first half.
+
+### 2026-12-19, zoom pass (`zoom.py`, `tools/zoom_tune.py`)
+Ground truth: 5 net moments of set 1 checked by hand on 4K frames (`volley/eval/zoom_gt_set1.json`),
+10 fps, CPU only (Intel, 12 threads, shared with a running `track` job, so times are ~2x pessimistic).
+
+| setting | our jumpers found | their jumpers found | people in net band / frame | s / frame |
+|---|---|---|---|---|
+| old default: full frame, conf 0.25, iou 0.7 | 5/5 | 1/5 | 5.9 | 0.83 |
+| full frame, conf 0.15, iou 0.85 | 5/5 | 3/5 | 6.9 | 0.84 |
+| **full frame + 4K tiles 640, overlap 0.25, conf 0.15, iou 0.85, dup_kp 0.08** | 5/5 | **4/5** | 15.7 | 3.9 |
+| full frame + 4K tiles 960 | 5/5 | 3/5 | 12.4 | 2.8 |
+
+Ball (same windows): full-frame detector every frame 16.7% of frames, 0.83 s/frame;
+4K window of 160 px around the predicted position 25.0%, 0.57 s/frame, path consistency 1.0.
+
+Findings and open points:
+- The "our jumpers" check is saturated: these 5 moments are easy for every setting. The set-1 losses
+  of #5 came from tracking/identification, not from detection in these frames. Harder ground truth
+  is needed (far-side jumpers, partly hidden players).
+- 15.7 people per frame in the band is more than the real ~10-12 (6 far players, 3-4 near, referee):
+  some tile duplicates survive the skeleton merge. Next: count duplicates directly and tune `dup_iou`.
+- A jump at the net is not an attack: at 7:09.2 #5 jumped as a decoy and the ball's speed and direction
+  did not change as it passed him (checked at 30 fps). Attack = ball changes direction within reach of
+  the hand. To add to `events`.
+- Defaults changed in `track`: `--conf 0.15 --iou 0.85` (were 0.25 / 0.7). `--zoom` is opt-in because
+  it is ~4x slower on CPU; use it on rally windows only.
