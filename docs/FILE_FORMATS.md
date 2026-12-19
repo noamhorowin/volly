@@ -1,0 +1,84 @@
+# File formats (the interfaces between stages)
+
+Every stage reads and writes plain CSV/JSON files. If you replace a stage, write the same columns
+and the rest of the pipeline keeps working. Times `t` are in seconds from the start of the video;
+`frame` is the frame index in the original video, even when `--stride` skips frames.
+
+## `calib.json`, written by `calibrate`
+| key | type | meaning |
+|---|---|---|
+| `net_top` | `[[x,y],[x,y]]` | left and right ends of the net tape (pixels) |
+| `net_floor_left` | `[x,y]` | floor point under the left end of the net |
+| `our_side_point` | `[x,y]` | any point on our side in the first set |
+| `near_baseline_y`, `far_baseline_y` | number | image y of the two end lines |
+| `court_corners` | 4 × `[x,y]` | near-left, near-right, far-right, far-left floor corners (homography to 9 × 18 m) |
+| `far_roi` | `[x,y,w,h]` or `null` | far-court crop for the second tracking pass; `null` skips that pass |
+| `frame_size` | `[w,h]` | frame size the points were clicked on |
+
+## Player profile (`--profile profile.json`, optional)
+```json
+{"team_name": "Ramat Aviv", "number": "5", "position": "middle", "height_rank": "tall",
+ "shirt_hsv": [[95,80,40],[130,255,255]], "shorts_hsv": [[0,0,0],[180,255,70]],
+ "shoes_hsv": [[130,60,80],[175,255,255]]}
+```
+HSV ranges use OpenCV units: H 0–180, S and V 0–255.
+
+## `tracks.csv`, written by `track`
+One row per detected person per processed frame.
+
+| column | meaning |
+|---|---|
+| `frame`, `t` | frame index, time |
+| `tid` | track id (far-side pass: +100000) |
+| `x1,y1,x2,y2`, `conf` | box and detector confidence |
+| `shirt`, `shorts`, `shoes` | fraction of pixels in the profile's colour ranges (0–1) |
+| `ocr`, `ocr_conf` | jersey number read on this frame (if any) and its confidence |
+| `view` | `near` (full frame) or `far` (zoomed far crop) |
+| `k0_x,k0_y,k0_c … k16_x,k16_y,k16_c` | 17 COCO keypoints: 0 nose, 5/6 shoulders, 9/10 wrists, 11/12 hips, 15/16 ankles |
+
+## `ball.csv`, written by `track`
+`frame, t, x, y, r, conf`: one ball position per frame where it was found.
+
+## `ball_tracks.json`, written by `track` with the classic method
+List of trajectories, each a list of `[frame, x, y, r]`.
+
+## `player_tracks.csv`, written by `identify`
+One row per track: `tid, n, start, end, team, number, …`, where `number` is the voted jersey number.
+
+## `points.csv`, written by `points`
+| column | meaning |
+|---|---|
+| `start`, `end` | rally time span |
+| `server_team` | `US` / `THEM` |
+| `server_end` | `near` / `far` |
+| `us_side` | which end we are on |
+| `set` | set number |
+| `winner` | `US` / `THEM` |
+| `us`, `them` | score after this rally |
+
+## `events.csv`, written by `events` and edited by people in `review`
+| column | meaning |
+|---|---|
+| `number` | jersey number |
+| `t`, `frame` | contact time |
+| `auto` | automatic label: `serve`, `attack`, `block`, `set`, `reception`, `dig` |
+| `subtype` | `spike`/`tip`, `two_hands`/`one_hand`, `jump_set`/`standing_set` |
+| `conf` | rule confidence (0–1) |
+| `label` | **the label that counts**. It starts as `auto`; fix it here |
+| `result` | e.g. `kill`, `error`, `blocked`, `stuff`, `touch`, `tool`, `ace`, `in`, `out`, `net` |
+| `note` | free text |
+| `px`, `py` | take-off position in court metres |
+| `one_foot` | took off from one foot (slide) |
+| `land_x`, `land_y` | where the ball landed (court metres), when known |
+| `set`, `score`, `server_team`, … | rally context added from `points.csv` |
+| `claude_label`, `claude_conf` | from `verify`, if run |
+
+## `opp_attacks.csv`, written by `events`
+Opponent attacks: `t, tid, from_x, from_y, to_x, to_y, zone_from, zone_to`.
+
+## `lineup.json`, written by hand (see `lineup.example.json`) or as `lineup_auto.json` by `formation`
+Starting six per set in rotation order (position 1 = server), the libero, and substitutions with times.
+
+## `stats.json` / `stats_players.csv`, written by `report`
+Per player: serves (total, in %, aces, pressure), attacks (total, kills, errors, kill %, spike vs tip), blocks (stuff, touch,
+tool, one-hand, timing), receptions, digs, sets. Plus the score of each set.

@@ -1,0 +1,172 @@
+# User guide
+
+Every stage of VOLLY is a subcommand of `volley/vstats.py`. Each stage reads the files the
+previous stage wrote and writes its own, so you can re-run any stage with different settings
+without redoing the slow ones. The files are described in [FILE_FORMATS.md](FILE_FORMATS.md).
+
+- [Install](#install)
+- [The workflow for one match](#the-workflow-for-one-match)
+- [Commands](#commands)
+- [Hebrew terms](#hebrew-terms)
+- [Speed on CPU](#speed-on-cpu)
+- [Troubleshooting](#troubleshooting)
+
+## Install
+
+Requirements: Python 3.10 or newer and about 3 GB of disk space for the libraries and models, plus the video.
+
+```bash
+git clone https://github.com/noamhorowin/volly.git
+cd volly/volley
+python -m venv .venv
+.venv\Scripts\activate            # Windows
+# source .venv/bin/activate       # Linux / macOS
+pip install -r requirements.txt
+```
+
+**Models.** YOLO weights (`yolo11s-pose.pt`, `yolo11s.pt`, …) download automatically on first use.
+If your network blocks downloads, put the `.pt` files in `volley/` yourself. For offline OCR,
+put the EasyOCR models (`craft_mlt_25k.pth`, `english_g2.pth`) in `volley/models/ocr/`.
+
+**GPU.** Install the CUDA build of PyTorch from pytorch.org and add `--gpu` to `track`.
+
+**Windows note.** Install only `opencv-python-headless`. If both `opencv-python` and
+`opencv-python-headless` are installed, `import cv2` fails with a DLL error.
+
+## The workflow for one match
+
+1. **Get the video:** `download` (YouTube) or copy your own file into `volley/data/`.
+2. **Calibrate once:** `calibrate`. Click the net, both end lines, your team's side and the 4 court corners.
+3. **Track:** `track`. This is the slow stage; see [Speed on CPU](#speed-on-cpu).
+4. **Find players:** `identify`, which works from shirt colour plus jersey-number reading.
+   Add `--reid` to also find a player whose number isn't readable.
+5. **Count the score:** `points`. Rallies, who served, who won each one, and sets. No scoreboard needed.
+6. **Find actions:** `events`. This produces candidate attacks, blocks, serves, receptions, digs and sets.
+7. **Check them:** `review` opens an HTML page with a clip per event. Fix wrong labels in `events.csv`.
+   Optionally run `verify` (Claude API) first to pre-label clips.
+8. **Use the results:** `report` for stats, `clips` for highlight folders, `analyze` for charts,
+   and `formation` / `rotations` for rotations.
+
+## Commands
+
+### `download URL [--out match.mp4]`
+Downloads with yt-dlp (best quality up to 1080p plus audio).
+
+### `calibrate VIDEO [--at 60] [--out calib.json]`
+Opens the frame at `--at` seconds. Click in this order:
+1. net LEFT top, 2. net RIGHT top, 3. net LEFT bottom (floor),
+4. any point on YOUR team's side (first set),
+5. a point on the NEAR end line, 6. a point on the FAR end line,
+7–10. court corners: near-left, near-right, far-right, far-left (the floor lines of the volleyball court).
+
+Press `q` to finish early. Re-run it if the camera moved: `track` warns when it does.
+
+### `track VIDEO [options]`
+Detects people with YOLO11-pose, follows them with ByteTrack, finds the ball, and reads jersey numbers.
+
+| option | default | meaning |
+|---|---|---|
+| `--pose-model` | `yolo11m-pose.pt` | `yolo11s-pose.pt` is ~2× faster on CPU |
+| `--ball-model` | `yolo11m.pt` | generic "sports ball" detector |
+| `--imgsz` | 1280 | inference size; 960 is faster |
+| `--stride N` | 1 | process every N-th frame (5 → 6 fps for 30 fps video) |
+| `--start S --end E` | whole video | only this part, in seconds |
+| `--ball-method` | `both` | `yolo`, `classic` (ball.py), or `both`. `classic` needs `--stride 1` |
+| `--ocr-engine` | `paddle` | `paddle` or `easy` (EasyOCR); falls back to `easy` |
+| `--ocr-every N` | 5 | read numbers every N processed frames |
+| `--no-ocr` | off | skip number reading |
+| `--far-scale` | 2.0 | zoom of the far-court crop (second tracker) |
+| `--min-h` / `--far-min-h` | 40 / 15 | ignore people smaller than this (pixels) |
+| `--calib` | `calib.json` | set `far_roi` to `null` to skip the far-court pass (2–3× faster) |
+| `--tracks` / `--ball` | `tracks.csv` / `ball.csv` | output files |
+| `--gpu` | off | run models on CUDA |
+
+### `identify [--tracks tracks.csv] [--video V] [--number 5] [--reid] [--out player_tracks.csv]`
+Decides which tracks belong to your team (by shirt colour, `--team-thr`) and which number each
+track wears. A track needs at least `--min-votes` OCR reads with a score of at least `--min-score`.
+`--reid` adds tracks of players whose number was never read, matched by appearance (shirt, shorts and
+shoe colours plus deep features) against a gallery that grows from game to game.
+
+### `points [--calib] [--tracks] [--ball] [--gap 2.5] [--set-gap 90] [--out points.csv]`
+Splits the video into rallies, finds the server of each rally, and applies the rule
+**winner of rally k = team that serves rally k+1**. A new set starts after a break longer than
+`--set-gap` seconds in which the teams changed ends. It prints every set's score and flags sets that
+don't look finished.
+
+### `events VIDEO [--number 5] [options]`
+Finds candidate actions for your team: `serve`, `attack` (subtype `spike` / `tip`), `block`
+(`two_hands` / `one_hand`), `set` (`jump_set` / `standing_set`), `reception`, `dig`. It also writes
+`opp_attacks.csv` (where the opponent attacked from and to).
+Main thresholds: `--jump-thr 0.12` (jump height as a fraction of body height), `--net-px 150`,
+`--tip-speed 0.45`, `--refractory 1.0` (seconds between two events of one player).
+With `--lineup lineup.json` (or `lineup_auto.json` from `formation`), events of players who were off
+court are dropped.
+
+### `verify VIDEO [--number 5] [--model claude-sonnet-5-5]`
+Optional. Sends a short burst of frames around each event to Claude and stores its label. Needs
+`ANTHROPIC_API_KEY` in your environment. Never put the key in a file inside the repository.
+
+### `review [--events events.csv] [--out review.html]`
+Builds one page with a clip per event. Correct the `label` / `result` columns in `events.csv`.
+
+### `clips VIDEO [--number 5|5,8|all] [--action ...] [--start 30:00] [--end 55:00] [--set N] [--result kill,error]`
+Cuts `--before`/`--after` seconds (default 5/5) around each matching event into a folder named after
+the query, plus `index.html` and `events.csv`. `-i` asks the questions interactively. Actions accept
+Hebrew (see below).
+
+### `analyze [--points] [--events] [--out-dir report]`
+Side-out % per rotation, momentum chart, opponent attack map, our serve and attack maps, runs of points,
+and block timing.
+
+### `formation [--setter 7] [--out rotations_auto.csv]`
+Infers the rotation of every receiving rally from where players stand (5-1 system), smooths it over
+the set, identifies the setter (the player with the most sets) and writes `lineup_auto.json` with
+starting line-ups and substitutions.
+
+### `rotations [--lineup lineup.json]`
+Lists who stood in which position on every rally.
+
+### `report [--events] [--points] [--out stats.json]`
+Final numbers: serves (in %, aces, pressure serves), attacks (kills, errors, spike vs tip),
+blocks (stuff, touch, tool, one-hand), receptions, digs, sets. Also writes `stats_players.csv`.
+
+### Tools
+- `tools/motion.py [VIDEO]`: net-zone motion for the whole video at 4 samples/s, written to `data/motion4fps.npy`. About 12 minutes for a 2-hour video on a laptop CPU.
+- `tools/rally_sheets.py [threshold]`: rally list plus 4×4 contact sheets of the serve moment of every rally (`data/sheets/`), for counting the score by eye.
+
+## Hebrew terms
+
+| Hebrew | command value |
+|---|---|
+| הנחתה | `attack` (spike) |
+| חור | `attack:tip` |
+| סרב | `serve` |
+| בלוק | `block` |
+| יד אחת | `block:one_hand` |
+| קבלה | `reception` |
+| הגנה | `dig` |
+| מסירה | `set` |
+| הכל | `all` |
+
+## Speed on CPU
+
+Measured on a 12-core laptop with no GPU, 1080p video:
+
+| settings | seconds per processed frame |
+|---|---|
+| `yolo11s-pose`, `--imgsz 960`, far pass on, EasyOCR every 2 frames | ~1.8 |
+| same, far pass off (`far_roi: null`), OCR every 3 | ~0.6–0.8 (estimate) |
+
+At `--stride 5` a 25-minute set is 9,000 processed frames. For full games use a GPU or the cloud
+version in `volley_cloud/`.
+
+## Troubleshooting
+
+| symptom | fix |
+|---|---|
+| `ImportError: DLL load failed while importing cv2` | `pip uninstall -y opencv-python opencv-python-headless` then `pip install opencv-python-headless` |
+| `Download failure for .../yolo11s-pose.pt` | your network blocks GitHub release downloads: put the `.pt` files in `volley/` manually |
+| EasyOCR tries to download models | put them in `volley/models/ocr/` |
+| `WARNING camera moved` | re-run `calibrate` at a time after the move and use `--start` to split the run |
+| a set's score "does not look finished" | check `points.csv` around that set: usually a timeout was read as a set break, or a rally was missed (try a lower `--gap`) |
+| your player is never identified | check `shirt` values in `tracks.csv`; adjust `shirt_hsv` in a `--profile` JSON |
