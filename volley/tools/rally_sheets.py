@@ -26,6 +26,15 @@ for t, v in enumerate(sec):
 if cur:
     rallies.append(cur)
 rallies = [r for r in rallies if r[1] - r[0] >= minlen]
+# a long rally often has a quiet moment (ball high, defence far from the net) that splits it in two;
+# a real gap between rallies is >= ~12 s (point, celebration, walk to serve), so join pieces < 8 s apart
+merged = []
+for r in rallies:
+    if merged and r[0] - merged[-1][1] < 8:
+        merged[-1][1] = r[1]
+    else:
+        merged.append(list(r))
+rallies = merged
 with open(os.path.join(P, "data", "rallies.csv"), "w") as f:
     f.write("i,start,end\n")
     for i, (a, b) in enumerate(rallies):
