@@ -77,3 +77,28 @@ Findings and open points:
   the hand. To add to `events`.
 - Defaults changed in `track`: `--conf 0.15 --iou 0.85` (were 0.25 / 0.7). `--zoom` is opt-in because
   it is ~4x slower on CPU; use it on rally windows only.
+
+### 2026-12-24, volleyball action detector (VolleyVision YOLOv8m: block / defense / serve / set / spike)
+Test: 10 hand-checked moments of set 1 (`volley/eval/actions_gt_set1.json`), 4K frames at 10 fps,
+`tools/actions_test.py`, conf >= 0.10. Two views of the same frame: whole frame 1080p at imgsz 1280,
+and the 4K net band at imgsz 1280 (players ~1.7x bigger).
+
+| our action (hand check) | whole frame | net band |
+|---|---|---|
+| 5 attacks | 5/5 (0.71-0.90) | 5/5, two of them weak (0.10, 0.31) |
+| 4 blocks | 3/4 (0.90-0.91) | 3/4 |
+| decoy jump 7:09 (no ball contact) | reported as spike 0.55 | spike 0.63 |
+
+- Missed block: #7 alone at 12:58, called "set" (0.91). One man with two hands up looks like a setter.
+- Whole frame beats the enlarged band: the detector wants players at the size it was trained on
+  (~90-130 px at the model input). So near-side scans use the 1080p court at 2/3 scale.
+- Far side (Netanya here): 0 of the expected blocks and only weak spikes. Sets where Ramat Aviv is
+  on the far side need another scale or another method.
+- A decoy looks like a spike to a single-frame detector; ball contact must decide.
+- Same #5 moments with the old rules (tracks + jump + arms): 0 of 7 actions in set 1.
+- The weights are not in this repo (upstream licence is stated inconsistently: AGPL-3.0 in the
+  sidebar, CC BY-NC-ND 4.0 in the README). Get them from github.com/shukkkur/VolleyVision,
+  `Stage II - Players & Actions/actions/yV8_medium/weights/best.pt` -> `volley/models/vv_actions_yv8m.pt`.
+
+`events` fixes: ffmpeg is taken from imageio-ffmpeg when not installed (runs died after finding the
+events of sets 2 and 3); opponent attacks are written per output file, not one shared file.

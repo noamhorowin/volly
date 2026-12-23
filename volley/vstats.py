@@ -60,6 +60,18 @@ DEFAULT_PROFILE = {
     "position": "middle",
 }
 
+def ffmpeg_exe():
+    """system ffmpeg if installed, else the binary bundled with the imageio-ffmpeg package."""
+    import shutil
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError:
+        raise SystemExit("ffmpeg not found: install it, or  pip install imageio-ffmpeg")
+
 def hsv_frac(img_bgr, lo, hi):
     import cv2
     if img_bgr is None or img_bgr.size == 0:
@@ -737,8 +749,9 @@ def cmd_events(a):
                             **landing_cols(fr)))
             lastq = r.t
     O = pd.DataFrame(opp)
-    O.to_csv("opp_attacks.csv", index=False)
-    print(f"{len(O)} opponent attacks -> opp_attacks.csv")
+    opp_out = os.path.join(os.path.dirname(a.out), "opp_" + os.path.basename(a.out)) if a.out != "events.csv" else "opp_attacks.csv"
+    O.to_csv(opp_out, index=False)
+    print(f"{len(O)} opponent attacks -> {opp_out}")
 
     E = pd.DataFrame(ev).sort_values("t").reset_index(drop=True) if ev else pd.DataFrame()
     if len(E) and os.path.exists(a.points):
@@ -796,7 +809,7 @@ def cut_clips(video, E, folder, pre=2.0, post=2.0):
         out = clip_name(folder, i, r)
         if os.path.exists(out):
             continue
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(max(0, r.t - pre)),
+        subprocess.run([ffmpeg_exe(), "-loglevel", "error", "-y", "-ss", str(max(0, r.t - pre)),
                         "-i", video, "-t", str(pre + post), "-an", "-c:v", "libx264",
                         "-preset", "veryfast", "-crf", "26", "-vf", "scale=-2:540", out])
 
@@ -1188,7 +1201,7 @@ def cmd_clips(a):
                                      hms(r.t)]))
         out = os.path.join(folder, tag + ".mp4")
         if not os.path.exists(out):
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(max(0, r.t - a.before)),
+            subprocess.run([ffmpeg_exe(), "-loglevel", "error", "-y", "-ss", str(max(0, r.t - a.before)),
                             "-i", a.video, "-t", str(a.before + a.after), "-c:v", "libx264",
                             "-preset", "veryfast", "-crf", "23", "-vf", f"scale=-2:{a.height}",
                             "-c:a", "aac", "-b:a", "96k", out])

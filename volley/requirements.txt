@@ -9,3 +9,4 @@ anthropic
 torchvision
 paddleocr
 scipy
+imageio-ffmpeg
