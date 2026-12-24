@@ -115,3 +115,21 @@ checked on 5 contact sheets. Player #5: 8 attacks, 9 decoys, 24 blocks -> `volle
 - Rally winners must come from the next server, never from body language: teams huddle after every rally.
   This corrected five hand verdicts (5:53, 14:59, 63:04, 65:01, 72:40).
 - Next: far side (sets 2, 4, end of 5) needs another magnification; number OCR on the event crops to automate identity.
+
+### 2026-12-24, far side: magnification does not help
+Net band of the 4K video at input widths 1024 / 1280 / 1600 px, 6 fps, rallies of set 2 between 25:00 and 28:20:
+10 / 10 / 11 spike+block events, all of them by the near team (Netanya). The detector knows players seen from behind.
+Decision: in sets where we are far, scan the near team and look across the net (their block = our attack,
+their spike = our block). Misses attacks and decoys that drew no block.
+
+### 2026-12-24, far side checked by hand (sets 2, 4, end of 5)
+Looked across the net at every Netanya spike/block while #5 was front row, on 4K close-ups. Player #5: 5 attacks,
+31 blocks, 9 serves -> `volley/eval/gt_player5_far.json`. With the near side: 13 attacks, 55 blocks, 13 serves.
+
+- Pink shoes and the shirt number are readable on the far side in a 640x560 px crop of the 4K frame. Detection is the
+  bottleneck there, not identity.
+- A crop of the serving spot 1.3 s before each rally shows the server's number: all 9 serves of #5 were found this way,
+  including the two service errors (34:47 long, 1:30:22 net). Good candidate for an automatic serve counter.
+- The far-side attack count is a lower bound: an attack without a block jump by Netanya leaves no detection.
+- `rallies.csv` splits some rallies and counts huddles as rallies (e.g. 50, 61, 65, 68, 88, 96). A rally with no server
+  in the first second should be dropped before scores are counted.

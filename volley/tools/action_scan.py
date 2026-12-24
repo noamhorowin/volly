@@ -11,6 +11,10 @@ Resumable: rallies already in the output are skipped, so a stopped run continues
 Sheets: detections of the same action close in time and place are merged into one event; for each
 event the player is cut from the 4K frame at the most confident moment. The crops are tiled into
 numbered contact sheets, so a person can check ~40 jumpers at a glance (number, shoes).
+
+The detector only finds the team that is near the camera (players seen from behind), at any
+magnification. For sets where our team is on the far side, scan the near team instead and look
+across the net: their block = our attack, their spike = our block. Use --team them --zoom-out 1.4.
 """
 import argparse, csv, json, os, subprocess, sys, time
 import numpy as np
@@ -104,10 +108,10 @@ def sheets(a):
     cl = a.cls.split(",")
     rows = [r for r in rows if r["cls"] in cl and (a.team == "all" or r["team"] == a.team) and a.start <= r["t"] < a.end]
     E = [e for e in events(rows) if e["n"] >= a.min_n and e["best"]["conf"] >= a.min_conf]
-    s = a.hi_scale; W, H = 190, 230; cells = []
+    s = a.hi_scale; W, H = a.cell_w, a.cell_h; cells = []
     for j, e in enumerate(E):
         b = e["best"]; cx, h = (b["x1"] + b["x2"]) / 2, b["y2"] - b["y1"]
-        ph = 1.25 * h; pw = ph * W / H; x = max(0, cx - pw / 2); y = max(0, b["y1"] - .12 * h)
+        ph = a.zoom_out * 1.25 * h; pw = ph * W / H; x = max(0, cx - pw / 2); y = max(0, b["y1"] - .12 * a.zoom_out * h)
         r = subprocess.run([ff, "-v", "error", "-ss", f"{b['t']:.3f}", "-i", a.video_hi, "-frames:v", "1", "-vf",
                             f"crop={int(pw*s)}:{int(ph*s)}:{int(x*s)}:{int(y*s)},scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
                            capture_output=True).stdout
@@ -139,5 +143,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="data/actions_all.csv")
     ap.add_argument("--sheets"); ap.add_argument("--team", default="us"); ap.add_argument("--cls", default="spike,block")
     ap.add_argument("--min-n", type=int, default=1); ap.add_argument("--min-conf", type=float, default=0.25)
+    ap.add_argument("--zoom-out", type=float, default=1.0, help=">1 shows more around the player, e.g. who is across the net")
+    ap.add_argument("--cell-w", type=int, default=190); ap.add_argument("--cell-h", type=int, default=230)
     ap.add_argument("--cols", type=int, default=8); ap.add_argument("--rows", type=int, default=5); ap.add_argument("--prefix", default="sheet")
     a = ap.parse_args(); sheets(a) if a.sheets else scan(a)

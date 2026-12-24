@@ -1,0 +1,289 @@
+{
+ "match": "Ramat Aviv - Maccabi Netanya, 17/12/2026",
+ "player": "5",
+ "covers_s": [
+  [
+   1725,
+   2065
+  ],
+  [
+   2415,
+   2875
+  ],
+  [
+   5165,
+   5340
+  ],
+  [
+   5770,
+   6125
+  ],
+  [
+   6945,
+   7190
+  ],
+  [
+   7540,
+   7595
+  ]
+ ],
+ "note": "Our team on the far side. Found by looking across the net at every spike/block of the near team (Netanya) while #5 was front row, on 4K close-ups; serves by shirt number at the serving spot over all of sets 2, 4 and the end of 5. Partial by design: attacks and decoys that drew no block jump are missing, decoys are not listed. block result: us/them = point right after the block (winner = team serving the next rally), play = rally went on. where = our side of the net + partner.",
+ "events": [
+  {
+   "t": 1446.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 1470.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 1495.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 1767.6,
+   "kind": "block",
+   "result": "them",
+   "where": "alone-middle"
+  },
+  {
+   "t": 1850.6,
+   "kind": "block",
+   "result": "us",
+   "where": "right+16"
+  },
+  {
+   "t": 1869.3,
+   "kind": "block",
+   "result": "play",
+   "where": "middle+11"
+  },
+  {
+   "t": 1897.2,
+   "kind": "block",
+   "result": "us",
+   "where": "right+16"
+  },
+  {
+   "t": 1968.5,
+   "kind": "block",
+   "result": "play",
+   "where": "alone-middle"
+  },
+  {
+   "t": 1978.5,
+   "kind": "attack",
+   "result": "dug"
+  },
+  {
+   "t": 1981.8,
+   "kind": "block",
+   "result": "play",
+   "where": "right+16"
+  },
+  {
+   "t": 1993.5,
+   "kind": "attack",
+   "result": "play"
+  },
+  {
+   "t": 2087.0,
+   "kind": "serve",
+   "result": "out"
+  },
+  {
+   "t": 2423.0,
+   "kind": "block",
+   "result": "them",
+   "where": "alone-middle"
+  },
+  {
+   "t": 2455.4,
+   "kind": "attack",
+   "result": "play"
+  },
+  {
+   "t": 2467.2,
+   "kind": "block",
+   "result": "them",
+   "where": "right+16"
+  },
+  {
+   "t": 2549.8,
+   "kind": "block",
+   "result": "us",
+   "where": "right+16"
+  },
+  {
+   "t": 2581.1,
+   "kind": "block",
+   "result": "us",
+   "where": "right+16"
+  },
+  {
+   "t": 2619.9,
+   "kind": "block",
+   "result": "play",
+   "where": "right+16"
+  },
+  {
+   "t": 2657.5,
+   "kind": "block",
+   "result": "play",
+   "where": "middle+11"
+  },
+  {
+   "t": 2659.8,
+   "kind": "block",
+   "result": "them",
+   "where": "alone-middle"
+  },
+  {
+   "t": 2686.4,
+   "kind": "attack",
+   "result": "dug"
+  },
+  {
+   "t": 2691.1,
+   "kind": "block",
+   "result": "play",
+   "where": "alone-middle"
+  },
+  {
+   "t": 2696.2,
+   "kind": "block",
+   "result": "play",
+   "where": "alone-middle"
+  },
+  {
+   "t": 2698.6,
+   "kind": "block",
+   "result": "them",
+   "where": "right"
+  },
+  {
+   "t": 2836.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 4982.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 5196.9,
+   "kind": "block",
+   "result": "us",
+   "where": "alone-middle"
+  },
+  {
+   "t": 5221.8,
+   "kind": "block",
+   "result": "play",
+   "where": "left+34"
+  },
+  {
+   "t": 5251.8,
+   "kind": "block",
+   "result": "them",
+   "where": "alone-middle"
+  },
+  {
+   "t": 5283.0,
+   "kind": "block",
+   "result": "play",
+   "where": "right+7"
+  },
+  {
+   "t": 5312.2,
+   "kind": "block",
+   "result": "them",
+   "where": "alone-middle"
+  },
+  {
+   "t": 5422.0,
+   "kind": "serve",
+   "result": "net"
+  },
+  {
+   "t": 5774.4,
+   "kind": "block",
+   "result": "them",
+   "where": "right+7"
+  },
+  {
+   "t": 5848.9,
+   "kind": "block",
+   "result": "play",
+   "where": "alone-middle"
+  },
+  {
+   "t": 5856.1,
+   "kind": "block",
+   "result": "them",
+   "where": "right+16"
+  },
+  {
+   "t": 5988.9,
+   "kind": "block",
+   "result": "play",
+   "where": "right+16"
+  },
+  {
+   "t": 5996.2,
+   "kind": "block",
+   "result": "us",
+   "where": "right+16"
+  },
+  {
+   "t": 6068.8,
+   "kind": "block",
+   "result": "them",
+   "where": "right+16"
+  },
+  {
+   "t": 6141.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 6983.4,
+   "kind": "block",
+   "result": "them",
+   "where": "alone-middle"
+  },
+  {
+   "t": 7083.9,
+   "kind": "block",
+   "result": "play",
+   "where": "right+16"
+  },
+  {
+   "t": 7091.8,
+   "kind": "block",
+   "result": "them",
+   "where": "right+16"
+  },
+  {
+   "t": 7140.4,
+   "kind": "attack",
+   "result": "kill"
+  },
+  {
+   "t": 7165.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 7554.4,
+   "kind": "block",
+   "result": "us",
+   "where": "right+7"
+  }
+ ]
+}
