@@ -96,6 +96,8 @@ def main():
     if not a.no_close:
         E += [{**e, "id": f"{e['id']}c", "close": True} for e in E if e["far"] and e["kind"] == "action"]
     os.makedirs(a.out, exist_ok=True); ff = V.ffmpeg_exe()
+    import cv2
+    zoom = 3840 / (cv2.VideoCapture(a.video_hi).get(cv2.CAP_PROP_FRAME_WIDTH) or 3840)             # windows are in 4K pixels; a 1080p video works too, with fewer readable numbers
     todo = [e for e in E if not os.path.exists(f"{a.out}/{e['id']}.pkl")]
     if a.limit:
         todo = todo[::max(1, len(todo) // a.limit)][:a.limit]
@@ -113,7 +115,7 @@ def main():
             if e is None:
                 break
             t0, dur, fps, (x, y, w, h), (W, H) = window(e, e["far"]); t0 = max(0, t0)
-            b = subprocess.run([ff, "-v", "error", "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", a.video_hi, "-vf", f"fps={fps},crop={w}:{h}:{x}:{y},scale={W}:{H}",
+            b = subprocess.run([ff, "-v", "error", "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", a.video_hi, "-vf", f"fps={fps},crop={w / zoom:.0f}:{h / zoom:.0f}:{x / zoom:.0f}:{y / zoom:.0f},scale={W}:{H}",
                                 "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True).stdout
             n = len(b) // (W * H * 3); Q.put((e, [t0 + k / fps for k in range(n)], np.frombuffer(b[:n * W * H * 3], np.uint8).reshape(n, H, W, 3), x, y, w / W))
         Q.put(None)

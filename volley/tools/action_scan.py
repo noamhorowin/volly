@@ -42,7 +42,9 @@ def frames(ff, video, t0, dur, fps, crop, w, h):
 
 
 def scan(a):
+    import logging
     from ultralytics import YOLO
+    logging.getLogger("ultralytics").setLevel(logging.ERROR)          # one deprecation warning per frame would fill the log
     calib = json.load(open(a.calib)); prof = V.load_profile(None); ff = V.ffmpeg_exe()
     # region: 1080p px. The detector works best when a player is ~90-130 px tall at the model input:
     # near side = whole court of the 1080p video at 2/3 (same scale as a full frame at imgsz 1280);

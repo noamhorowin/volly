@@ -239,10 +239,16 @@ def main():
             near = [n for t, n in s["near_us"] if t <= c["t1"]][-1:] or [s["near_us"][0][1]]
             c["near_us"] = near[0]; c["us"] = (c["side"] == "near") == near[0]
         closed = not (k == 0 and a.starts_mid_set); w = win[k] if k < len(win) and win[k] in ("us", "them") else None
-        last = 15 if len(S) >= 5 and k == 4 else 25
-        o = decode(q, last, closed, w)
+        # the deciding set goes to 15 and is the only one in which the teams change ends inside the set
+        for last in ((15, 25) if len(s["near_us"]) > 1 or k == 4 else (25,)):
+            o = decode(q, last, closed, w)
+            if o:
+                break
+        if not o and closed:
+            closed = False; o = decode(q, 25, closed)
+            print(f"set {k+1}: no legal final score fits, probably a part of the set is not in the video; the score is counted from the first rally seen")
         if not o:
-            print(f"set {k+1}: no legal chain of serves found"); continue
+            print(f"set {k+1}: no serves found"); continue
         v, f, ch = o[0]; alt = [x[1] for x in o[1:3]]
         margin = round(v - o[1][0], 1) if len(o) > 1 else 9
         summary.append(dict(set=k + 1, us=f[0], them=f[1], closed=closed, margin=margin, other=str(alt)))
@@ -255,6 +261,8 @@ def main():
                              side=c["side"], near="us" if c["near_us"] else "them", us=u, them=t,
                              won="" if won is None else "us" if won else "them", p=round(1 / (1 + np.exp(-c["w"])), 2)))
             u += won is True or won == 1; t += won is not None and not won
+    if not rows:
+        raise SystemExit("no serves found: check the court calibration (vstats.py calibrate) and that the video shows a match")
     pd.DataFrame(rows).to_csv(a.out, index=False); pd.DataFrame(summary).to_csv(a.out.replace(".csv", "_sets.csv"), index=False)
     print(len(rows), "serves ->", a.out)
 

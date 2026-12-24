@@ -50,7 +50,7 @@ Nothing else: who serves, the score, the serving order and who the middle blocke
 | `data/stats_auto_5.html` | Hebrew report of one player: totals per set and the list of actions (add `--clips` for a video clip of each) |
 | `data/serves_auto.csv` | every rally: who served, the score, who won |
 
-A two-hour match takes about 1.5–2 hours on a laptop with Intel graphics (`--device intel:gpu`); an NVIDIA card (`--device 0`) is much
+On a laptop with Intel graphics (`--device intel:gpu`) it takes a little longer than the video itself: about 2.5 hours for a two-hour match; an NVIDIA card (`--device 0`) is much
 faster. Every step is kept on disk, so an interrupted run continues where it stopped; `--from-step 4` repeats only the last steps, and
 another player of the same match takes a minute: `python auto_stats.py --player 10`.
 

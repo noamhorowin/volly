@@ -5,8 +5,8 @@
 Steps (each writes a file and is skipped or resumed when it already exists):
   1 people  auto_people.py       everyone on court, twice a second                    ~20 min for a 2 h match *
   2 serves  auto_serves.py       who served, who won each rally, the score            1 min
-  3 actions tools/action_scan.py attacks / blocks of the team near the camera         ~45 min *
-  4 who     auto_who.py          number, arms, ball around every action, 4K           ~25 min *
+  3 actions tools/action_scan.py attacks / blocks of the team near the camera         ~95 min *
+  4 who     auto_who.py          number, arms, ball around every action, 4K           ~40 min *
   5 stats   auto_stats.py        actions of all our players + a report for --player   1 min
   * measured on an Intel Core 5 120U laptop with its built-in graphics (--device intel:gpu)
 Before the first run of a new hall or camera: calibrate the court (vstats.py calibrate).

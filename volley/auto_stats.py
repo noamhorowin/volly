@@ -333,6 +333,19 @@ def on_court(events, serves, places, H, switch=3.):
     return out
 
 
+def middle_places(events, idx, default):
+    """the two opposite places whose players jump in the middle of the net: works from a single set, where the front-row
+    share (default) is still a coin toss."""
+    n, c = np.zeros(3), np.zeros(3)
+    for d in events:
+        e = d["event"]
+        for tr in tracks(d["people"]) if e["kind"] == "action" else []:
+            k = sure_number(tr); a = arms(tr, e["t"] - .55, e["t"] + .55)
+            if k in idx and np.median([p["col"][0] for p in tr]) >= .22 and jumped(a, e["far"]):
+                n[idx[k] % 3] += 1; c[idx[k] % 3] += abs(a["hand"][0] - MIDDLE_X) < 150
+    k = int(((c + 1) / (n + 4)).argmax()); return (k, k + 3) if n.sum() >= 12 else default
+
+
 def order_text(idx):
     """{16: 0, 11: 1, 8: 4, 34: 4} -> '16,11,...,8/34': the form --order takes."""
     return ",".join("/".join(str(n) for n in sorted(idx) if idx[n] == p) or "?" for p in range(6))
@@ -623,7 +636,9 @@ def analyse(events, serves, idx, sightings, middles, H, subs=None, setter=None):
 
 
 def server_number(events, serve, candidates):
-    """which of the players sharing one place in the order (8 or his substitute 34) served."""
+    """which of the players sharing one place in the order (8 or his substitute 34) served; 0 = nobody known there."""
+    if not candidates:
+        return 0
     if len(candidates) == 1:
         return candidates[0]
     d = next((d for d in events if d["event"].get("kind") == "serve" and abs(d["event"]["t"] - float(serve["t"])) < .06), None); s = {n: 0. for n in candidates}
@@ -685,8 +700,11 @@ def html(A, serves, player, clips, order, notes):
             c = f'<a href="{clips}/{i:03d}.mp4">קליפ</a>' if clips else ""
             out.append(f"<tr{'' if r.sure else ' class=u'}><td>{r.set}</td><td>{r.score_us}:{r.score_them}</td><td>{clock(r.t)}</td><td>{KIND[r.kind]}</td><td>{WHERE[r['where']]}</td><td>{r['with']}</td><td>{RESULT.get(r.result, r.result)}</td><td>{'' if r.sure else 'לבדוק'}</td><td>{c}</td></tr>")
         return '<div class="w"><table><tr><th>מערכה</th><th>תוצאה</th><th>זמן בסרטון</th><th>פעולה</th><th>איפה ברשת</th><th>יחד עם</th><th>מה קרה</th><th></th><th></th></tr>' + "".join(out) + "</table></div>"
+
+    def who(n):
+        return f"שחקן {n}" if n else "שחקן לא מזוהה"
     if player is None:
-        body = f'<div class="w">{table(P, "number", "שחקן").to_html(index=False, border=0)}</div>' + "".join(f'<details><summary>שחקן {n}</summary><div class="w">{table(q).to_html(index=False, border=0)}</div>{rows(q)}</details>' for n, q in P.groupby("number"))
+        body = f'<div class="w">{table(P, "number", "שחקן").to_html(index=False, border=0)}</div>' + "".join(f'<details><summary>{who(n)}</summary><div class="w">{table(q).to_html(index=False, border=0)}</div>{rows(q)}</details>' for n, q in P.groupby("number"))
     else:
         body = f'<div class="w">{table(P).to_html(index=False, border=0)}</div><h2>כל הפעולות</h2>' + rows(P)
     return f"""<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{title}</title>
@@ -708,11 +726,16 @@ def main():
     ROSTER[:] = [int(n) for n in a.roster.split(",")]; from auto_serves import court_matrix; import vstats as V
     global TAPE_Y, MIDDLE_X
     calib = json.load(open(a.calib)); TAPE_Y = calib.get("net_tape_y", TAPE_Y); MIDDLE_X = calib.get("net_middle_x", MIDDLE_X); events = load(a.who); serves = list(csv.DictReader(open(a.serves))); learned = learn_looks(events); print("looks learned from readable numbers:", learned)
-    H = court_matrix(calib); seen, front = seen_at_serve(serves, events, ROSTER, H); idx, mid, info, sight = learn_order(serves, seen, front); weak, subs = [], {}
+    H = court_matrix(calib); seen, front = seen_at_serve(serves, events, ROSTER, H); idx, mid, info, sight = learn_order(serves, seen, front); mid = middle_places(events, idx, mid); weak, subs = [], {}
     if a.order:
         idx = order_index(a.order); mid = tuple(int(x) for x in a.middles.split(",")) if a.middles else (0, 3)
     else:
-        weak = [n for n, (c, m) in info.items() if c < 6 or m < 3]; weak += [n for n in ROSTER if n not in idx]; idx = {n: p for n, p in idx.items() if n not in weak}
+        weak = [n for n, (c, m) in info.items() if c < 6 or m < 3]; weak += [n for n in ROSTER if n not in idx]
+        for p in range(6):                                                 # a short video: a place nobody holds firmly goes to the best guess, not to nobody
+            w = [n for n in idx if idx[n] == p]
+            if w and all(n in weak for n in w):
+                weak.remove(max(w, key=lambda n: info[n][0]))
+        idx = {n: p for n, p in idx.items() if n not in weak}
         subs = place_substitutes(events, serves, idx, weak, sight, H); weak = [n for n in weak if not any(n in q for q in subs.values())]
     A, setter = analyse(events, serves, idx, seen, mid, H, subs); A.to_csv(a.out, index=False); P = A[A.number == a.player]; order = order_text(idx)
     print("serving order:", order, "| middles:", [n for n in idx if idx[n] in mid], "| setter:", [n for n in idx if idx[n] == setter], "| substitutes:", {s: {n: [m for m in idx if idx[m] == p] for n, p in q.items()} for s, q in subs.items()}, "| seen too little to place:", weak)
