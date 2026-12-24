@@ -40,7 +40,7 @@ fix the rules, so 82% is not a held-out number either. What the program is unsur
 On the way it found eight blocks of player 5 that the hand list had missed; they were confirmed by eye and added to it.
 
 **One set, from nothing.** Set 5 alone, cut from the 1080p video, no 4K, through `analyze_match.bat`: score 13:15 right, serving order and
-middles right, 11 of the 12 hand-checked actions of player 5 with the right kind, none invented. 22 minutes for 19 minutes of video.
+middles right, 11 of the 12 hand-checked actions of player 5 with the right kind, one block invented. 22 minutes for 19 minutes of video.
 
 Known gaps: receptions, digs and sets are not counted; far-side attacks without a block by the opponent leave no trace; the setter's
 own attacks are the weakest class; the first serve of a set can be counted twice while the teams wait.
