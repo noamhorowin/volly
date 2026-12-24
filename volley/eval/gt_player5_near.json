@@ -1,0 +1,237 @@
+{
+ "match": "Ramat Aviv - Maccabi Netanya, 17/12/2026",
+ "player": "5",
+ "covers_s": [
+  [
+   0,
+   1300
+  ],
+  [
+   3230,
+   4765
+  ],
+  [
+   6580,
+   6945
+  ]
+ ],
+ "note": "Every spike/block detection of the action model with conf >= 0.4 in these ranges was checked by hand on 4K frames; serves were found from rally-start strips. Not covered: jumps the model missed. block result: us/them = point right after the block, play = rally went on. decoy = attack jump, ball went to someone else.",
+ "events": [
+  {
+   "t": 353.2,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 392.8,
+   "kind": "attack",
+   "result": "blocked"
+  },
+  {
+   "t": 429.2,
+   "kind": "decoy"
+  },
+  {
+   "t": 451.7,
+   "kind": "attack",
+   "result": "kill"
+  },
+  {
+   "t": 474.4,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 477.4,
+   "kind": "attack",
+   "result": "dug"
+  },
+  {
+   "t": 516.4,
+   "kind": "decoy"
+  },
+  {
+   "t": 543.5,
+   "kind": "block",
+   "result": "them"
+  },
+  {
+   "t": 587.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 840.9,
+   "kind": "attack",
+   "result": "dug"
+  },
+  {
+   "t": 844.5,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 899.2,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 1049.2,
+   "kind": "attack",
+   "result": "dug"
+  },
+  {
+   "t": 1077.6,
+   "kind": "decoy"
+  },
+  {
+   "t": 1144.1,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 1181.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 3530.0,
+   "kind": "block",
+   "result": "us"
+  },
+  {
+   "t": 3555.2,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 3564.2,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 3568.2,
+   "kind": "attack",
+   "result": "dug"
+  },
+  {
+   "t": 3615.8,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 3761.8,
+   "kind": "decoy"
+  },
+  {
+   "t": 3784.4,
+   "kind": "block",
+   "result": "them"
+  },
+  {
+   "t": 3807.1,
+   "kind": "decoy"
+  },
+  {
+   "t": 3813.2,
+   "kind": "decoy"
+  },
+  {
+   "t": 3817.6,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 3820.0,
+   "kind": "decoy"
+  },
+  {
+   "t": 3833.2,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 3837.1,
+   "kind": "block",
+   "result": "them"
+  },
+  {
+   "t": 3872.4,
+   "kind": "block",
+   "result": "them"
+  },
+  {
+   "t": 3901.1,
+   "kind": "attack",
+   "result": "blocked"
+  },
+  {
+   "t": 4023.5,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 4228.6,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 4232.5,
+   "kind": "attack",
+   "result": "dug"
+  },
+  {
+   "t": 4236.2,
+   "kind": "block",
+   "result": "them"
+  },
+  {
+   "t": 4257.5,
+   "kind": "decoy"
+  },
+  {
+   "t": 4299.8,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 4332.4,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 4336.4,
+   "kind": "block",
+   "result": "us"
+  },
+  {
+   "t": 4360.9,
+   "kind": "block",
+   "result": "them"
+  },
+  {
+   "t": 4405.0,
+   "kind": "serve",
+   "result": "in"
+  },
+  {
+   "t": 6810.9,
+   "kind": "block",
+   "result": "them"
+  },
+  {
+   "t": 6834.2,
+   "kind": "decoy"
+  },
+  {
+   "t": 6894.1,
+   "kind": "block",
+   "result": "play"
+  },
+  {
+   "t": 6925.4,
+   "kind": "block",
+   "result": "play"
+  }
+ ]
+}

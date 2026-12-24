@@ -67,7 +67,7 @@ def scan(a):
         rows = []
         for t, img in frames(ff, video, max(0, t0 - 1), t1 - t0 + 2, a.fps, (int(X1 * s), int(Y1 * s), cw, ch), w, h):
             nf += 1
-            r = m.predict(img, conf=a.conf, imgsz=(h, w), verbose=False)[0]
+            r = m.predict(img, conf=a.conf, imgsz=(h, w), device=a.device or None, verbose=False)[0]
             for b, c, k in zip(r.boxes.xyxy.cpu().numpy(), r.boxes.conf.cpu().numpy(), r.boxes.cls.int().cpu().numpy()):
                 bw, bh = b[2] - b[0], b[3] - b[1]
                 tc = V.crop(img, b[0] + .2 * bw, b[1] + .25 * bh, b[2] - .2 * bw, b[1] + .6 * bh)
@@ -132,6 +132,7 @@ if __name__ == "__main__":
     ap.add_argument("--rallies", default="data/rallies.csv"); ap.add_argument("--video-hi", default="data/game_4k_video.mp4")
     ap.add_argument("--video", default="data/game.f614.mp4"); ap.add_argument("--view", default="near", choices=["near", "far"])
     ap.add_argument("--calib", default="calib.json"); ap.add_argument("--model", default="models/vv_actions_yv8m.pt")
+    ap.add_argument("--device", default="", help="e.g. intel:gpu for an OpenVINO export on the built-in Intel graphics")
     ap.add_argument("--fps", type=float, default=5); ap.add_argument("--width", type=int, default=1280)
     ap.add_argument("--conf", type=float, default=0.15); ap.add_argument("--hi-scale", type=float, default=2.0)
     ap.add_argument("--pad-down", type=int, default=150); ap.add_argument("--start", type=float, default=0); ap.add_argument("--end", type=float, default=1e9)

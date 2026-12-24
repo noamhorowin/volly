@@ -102,3 +102,16 @@ and the 4K net band at imgsz 1280 (players ~1.7x bigger).
 
 `events` fixes: ffmpeg is taken from imageio-ffmpeg when not installed (runs died after finding the
 events of sets 2 and 3); opponent attacks are written per output file, not one shared file.
+
+### 2026-12-24, full scan of the near-side sets (1, 3, 5 until the switch)
+`tools/action_scan.py --view near`, 123 rallies, 8 fps, OpenVINO on the integrated Intel GPU
+(0.12-0.29 s/frame incl. decoding; CPU 0.9 s): 35 minutes. 199 spike/block events of our team with conf >= 0.4,
+checked on 5 contact sheets. Player #5: 8 attacks, 9 decoys, 24 blocks -> `volley/eval/gt_player5_near.json`.
+
+- The contact sheet solves identity: shirt number and shoes are readable at the peak of the jump, no tracking needed.
+  The tracker-based chain (track -> identify -> events) had found 0 attacks and 0 blocks for #5 in set 1.
+- 9 of 17 "spikes" of #5 were decoys. Ball contact decides; until the ball is tracked this stays a manual check.
+- The model did not report any of #5's 4 serves (float serve from the left corner, cut by the frame edge).
+- Rally winners must come from the next server, never from body language: teams huddle after every rally.
+  This corrected five hand verdicts (5:53, 14:59, 63:04, 65:01, 72:40).
+- Next: far side (sets 2, 4, end of 5) needs another magnification; number OCR on the event crops to automate identity.
