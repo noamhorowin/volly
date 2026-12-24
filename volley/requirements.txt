@@ -10,3 +10,5 @@ torchvision
 paddleocr
 scipy
 imageio-ffmpeg
+scikit-learn
+openvino

@@ -1,0 +1,519 @@
+{
+ "match": "Ramat Aviv - Maccabi Netanya, 17/12/2026",
+ "note": "Random sample (seed 1) of 57 actions that an earlier version reported for our players other than 5, looked at by eye. said = what that version reported; number/kind = what the pictures show, null = nobody of ours did anything there or the player could not be told.",
+ "events": [
+  {
+   "t": 328.9,
+   "said": [
+    7,
+    "attack"
+   ],
+   "number": 7,
+   "kind": "attack"
+  },
+  {
+   "t": 4258.2,
+   "said": [
+    7,
+    "attack"
+   ],
+   "number": 7,
+   "kind": "attack"
+  },
+  {
+   "t": 5614.3,
+   "said": [
+    7,
+    "attack"
+   ],
+   "number": 7,
+   "kind": "attack"
+  },
+  {
+   "t": 5815.7,
+   "said": [
+    7,
+    "attack"
+   ],
+   "number": 7,
+   "kind": "attack"
+  },
+  {
+   "t": 6881.0,
+   "said": [
+    7,
+    "attack"
+   ],
+   "number": 7,
+   "kind": "attack"
+  },
+  {
+   "t": 300.0,
+   "said": [
+    7,
+    "block"
+   ],
+   "number": 7,
+   "kind": "block"
+  },
+  {
+   "t": 5282.9,
+   "said": [
+    7,
+    "block"
+   ],
+   "number": 7,
+   "kind": "block"
+  },
+  {
+   "t": 5526.8,
+   "said": [
+    7,
+    "block"
+   ],
+   "number": 7,
+   "kind": "block"
+  },
+  {
+   "t": 5600.0,
+   "said": [
+    7,
+    "block"
+   ],
+   "number": 7,
+   "kind": "block"
+  },
+  {
+   "t": 182.0,
+   "said": [
+    7,
+    "decoy"
+   ],
+   "number": null,
+   "kind": "attack"
+  },
+  {
+   "t": 517.1,
+   "said": [
+    8,
+    "attack"
+   ],
+   "number": 8,
+   "kind": "attack"
+  },
+  {
+   "t": 749.4,
+   "said": [
+    8,
+    "attack"
+   ],
+   "number": 8,
+   "kind": "attack"
+  },
+  {
+   "t": 3476.9,
+   "said": [
+    8,
+    "attack"
+   ],
+   "number": 8,
+   "kind": "block"
+  },
+  {
+   "t": 3740.8,
+   "said": [
+    8,
+    "attack"
+   ],
+   "number": 8,
+   "kind": "attack"
+  },
+  {
+   "t": 4261.1,
+   "said": [
+    8,
+    "attack"
+   ],
+   "number": null,
+   "kind": null
+  },
+  {
+   "t": 899.2,
+   "said": [
+    8,
+    "block"
+   ],
+   "number": 8,
+   "kind": "block"
+  },
+  {
+   "t": 1709.2,
+   "said": [
+    8,
+    "block"
+   ],
+   "number": 8,
+   "kind": "block"
+  },
+  {
+   "t": 2459.5,
+   "said": [
+    8,
+    "block"
+   ],
+   "number": 8,
+   "kind": "block"
+  },
+  {
+   "t": 3615.8,
+   "said": [
+    8,
+    "block"
+   ],
+   "number": 8,
+   "kind": "block"
+  },
+  {
+   "t": 296.1,
+   "said": [
+    10,
+    "attack"
+   ],
+   "number": 10,
+   "kind": "attack"
+  },
+  {
+   "t": 4030.8,
+   "said": [
+    10,
+    "attack"
+   ],
+   "number": 10,
+   "kind": "decoy"
+  },
+  {
+   "t": 4722.7,
+   "said": [
+    10,
+    "attack"
+   ],
+   "number": 10,
+   "kind": "attack"
+  },
+  {
+   "t": 5021.9,
+   "said": [
+    10,
+    "attack"
+   ],
+   "number": 10,
+   "kind": "attack"
+  },
+  {
+   "t": 5663.6,
+   "said": [
+    10,
+    "attack"
+   ],
+   "number": 10,
+   "kind": "attack"
+  },
+  {
+   "t": 206.1,
+   "said": [
+    10,
+    "block"
+   ],
+   "number": 10,
+   "kind": "block"
+  },
+  {
+   "t": 2839.5,
+   "said": [
+    10,
+    "block"
+   ],
+   "number": null,
+   "kind": null
+  },
+  {
+   "t": 3366.8,
+   "said": [
+    10,
+    "block"
+   ],
+   "number": 10,
+   "kind": "block"
+  },
+  {
+   "t": 5099.8,
+   "said": [
+    10,
+    "block"
+   ],
+   "number": 10,
+   "kind": "block"
+  },
+  {
+   "t": 1547.9,
+   "said": [
+    10,
+    "decoy"
+   ],
+   "number": 10,
+   "kind": "decoy"
+  },
+  {
+   "t": 624.9,
+   "said": [
+    11,
+    "attack"
+   ],
+   "number": 11,
+   "kind": "block"
+  },
+  {
+   "t": 1053.6,
+   "said": [
+    11,
+    "attack"
+   ],
+   "number": 11,
+   "kind": "block"
+  },
+  {
+   "t": 2112.3,
+   "said": [
+    11,
+    "attack"
+   ],
+   "number": 11,
+   "kind": "attack"
+  },
+  {
+   "t": 3240.2,
+   "said": [
+    11,
+    "attack"
+   ],
+   "number": 11,
+   "kind": "attack"
+  },
+  {
+   "t": 5607.2,
+   "said": [
+    11,
+    "attack"
+   ],
+   "number": 11,
+   "kind": "attack"
+  },
+  {
+   "t": 1849.5,
+   "said": [
+    11,
+    "block"
+   ],
+   "number": null,
+   "kind": null
+  },
+  {
+   "t": 2873.3,
+   "said": [
+    11,
+    "block"
+   ],
+   "number": 11,
+   "kind": "block"
+  },
+  {
+   "t": 4985.2,
+   "said": [
+    11,
+    "block"
+   ],
+   "number": 11,
+   "kind": "block"
+  },
+  {
+   "t": 6145.4,
+   "said": [
+    11,
+    "block"
+   ],
+   "number": 11,
+   "kind": "block"
+  },
+  {
+   "t": 4062.2,
+   "said": [
+    11,
+    "decoy"
+   ],
+   "number": 11,
+   "kind": "attack"
+  },
+  {
+   "t": 31.6,
+   "said": [
+    16,
+    "attack"
+   ],
+   "number": 16,
+   "kind": "block"
+  },
+  {
+   "t": 1799.2,
+   "said": [
+    16,
+    "attack"
+   ],
+   "number": 7,
+   "kind": "attack"
+  },
+  {
+   "t": 3814.2,
+   "said": [
+    16,
+    "attack"
+   ],
+   "number": 11,
+   "kind": "attack"
+  },
+  {
+   "t": 4060.2,
+   "said": [
+    16,
+    "attack"
+   ],
+   "number": 10,
+   "kind": "attack"
+  },
+  {
+   "t": 7196.8,
+   "said": [
+    16,
+    "attack"
+   ],
+   "number": null,
+   "kind": null
+  },
+  {
+   "t": 4988.5,
+   "said": [
+    16,
+    "block"
+   ],
+   "number": 16,
+   "kind": "block"
+  },
+  {
+   "t": 5988.6,
+   "said": [
+    16,
+    "block"
+   ],
+   "number": 16,
+   "kind": "block"
+  },
+  {
+   "t": 5996.4,
+   "said": [
+    16,
+    "block"
+   ],
+   "number": 16,
+   "kind": "block"
+  },
+  {
+   "t": 6983.8,
+   "said": [
+    16,
+    "block"
+   ],
+   "number": null,
+   "kind": "block"
+  },
+  {
+   "t": 2509.9,
+   "said": [
+    34,
+    "attack"
+   ],
+   "number": 34,
+   "kind": "attack"
+  },
+  {
+   "t": 5341.5,
+   "said": [
+    34,
+    "attack"
+   ],
+   "number": 34,
+   "kind": "attack"
+  },
+  {
+   "t": 5713.6,
+   "said": [
+    34,
+    "attack"
+   ],
+   "number": 34,
+   "kind": "attack"
+  },
+  {
+   "t": 6980.1,
+   "said": [
+    34,
+    "attack"
+   ],
+   "number": 34,
+   "kind": "attack"
+  },
+  {
+   "t": 7453.6,
+   "said": [
+    34,
+    "attack"
+   ],
+   "number": 34,
+   "kind": "attack"
+  },
+  {
+   "t": 4748.1,
+   "said": [
+    34,
+    "block"
+   ],
+   "number": 34,
+   "kind": "block"
+  },
+  {
+   "t": 4755.8,
+   "said": [
+    34,
+    "block"
+   ],
+   "number": 34,
+   "kind": "block"
+  },
+  {
+   "t": 5688.0,
+   "said": [
+    34,
+    "block"
+   ],
+   "number": 10,
+   "kind": "block"
+  },
+  {
+   "t": 5744.9,
+   "said": [
+    34,
+    "block"
+   ],
+   "number": 34,
+   "kind": "block"
+  }
+ ]
+}

@@ -133,3 +133,18 @@ Looked across the net at every Netanya spike/block while #5 was front row, on 4K
 - The far-side attack count is a lower bound: an attack without a block jump by Netanya leaves no detection.
 - `rallies.csv` splits some rallies and counts huddles as rallies (e.g. 50, 61, 65, 68, 88, 96). A rally with no server
   in the first second should be dropped before scores are counted.
+
+### 2026-12-24, the program does it alone (`auto.py`)
+Goal: everything that had been done by hand for player 5, without a person. What was learned:
+
+- **Identity belongs to the moment of the jump, not to the track.** Bodies cross just before a block and the track changes its owner.
+  Numbers read far from the jump now count less, and a second skeleton of the same body is removed.
+- **Shoes beat numbers in the air.** The number is hidden behind the net or an arm, the shoes are not. `looks.py` learns every player's
+  look from the moments his number is readable (89% right on unseen far-side tracks). Far-side blocks found: 21 -> 29 of 36.
+- **The serving order is in the video.** It moves one place every time we win the serve back; trying all offsets between the sets gives the
+  order, and with it who may block at all. The setter shows himself too: he jumps just before a team mate hits.
+- **Legal scores repair the serve list.** A missed serve makes the score impossible.
+- A changed server without a side-out is proof of a missed rally (set 1, 20:06). Not used by the program yet.
+- An event with one hesitant frame on the far side is usually a celebration.
+- The hand list was not perfect: eight real blocks were found by the program first.
+

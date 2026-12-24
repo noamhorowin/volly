@@ -84,6 +84,41 @@ the setter (the player with the most sets) decides between them.
 `report` aggregates `events.csv` (reviewed labels win over automatic ones) into per-player stats.
 `clips` cuts the video with ffmpeg. `analyze` draws charts with matplotlib.
 
+## Statistics without a person (`auto.py`)
+
+A second, newer chain that needs no review step. One command runs it; every stage writes a file and can be replaced alone.
+
+```
+video ─► auto_people.py ─► people2fps.csv ─► auto_serves.py ─► serves_auto.csv ─► tools/action_scan.py ─► actions_all.csv
+                                                                      │                                        │
+                                                                      ├───────────────► auto_who.py ◄──────────┘   (4K video)
+                                                                      ▼                      │
+                                                               auto_stats.py ◄───────── data/who/*.pkl
+                                                                      │
+                                                                      └─► stats_auto.csv · stats_auto_<player>.html
+```
+
+1. **People (`auto_people.py`)** — a person detector on the whole match, twice a second: box, shirt colour, position in court metres.
+2. **Serves and score (`auto_serves.py`)** — a serve looks the same everywhere: one player behind an end line, six players
+   standing still in the other half. A small classifier scores every half second for "we serve" / "they serve". Dynamic
+   programming then picks the list of serves that is *also a legal volleyball match*: whoever won the last rally serves,
+   sets end at 25 (15) with a lead of two, teams change ends between sets. A serve that was missed or invented makes the score
+   illegal, and that is how it gets repaired.
+3. **Actions (`tools/action_scan.py`)** — an action model on the near half. It sees only the near side reliably, so when our team is
+   far away it sees the *opponent*: their attack means our block, and their block means our attack.
+4. **Who (`auto_who.py`, `numbers_net.py`)** — around every action a window is cut from the 4K video: skeletons, ball, and the shirt
+   numbers read by a small network trained for these shirts. When our team is on the far side the jump gets a second, closer look.
+5. **Statistics (`auto_stats.py`)**
+   - *Following people*: positions and number readings together, so two players who cross do not swap names.
+   - *Serving order*: learned from the numbers seen at our serves. The order moves by one place each time we win the serve back;
+     all offsets between the sets are tried and the one that explains the sightings best wins. The two opposite
+     places that are mostly seen in the front row are the middle blockers.
+   - *Who jumped*: only the three front-row players may block or attack at the net, so they compete for the jumps; numbers decide,
+     and what the shirts don't show is settled by elimination and by the place along the net.
+   - *Attack or block*, *decoy*, *result*: short rules, each written next to the code.
+
+Accuracy is measured with `tools/auto_eval.py` against lists that were checked by hand; see [EVALUATION.md](EVALUATION.md).
+
 ## Optional cloud path (`volley_cloud/`)
 - `cloud.py`: sends short frame bursts around candidate events to the Claude API for a label
   (`JUDGE` prompt) and a rotation read (`ROTATION` prompt).

@@ -82,3 +82,17 @@ Starting six per set in rotation order (position 1 = server), the libero, and su
 ## `stats.json` / `stats_players.csv`, written by `report`
 Per player: serves (total, in %, aces, pressure), attacks (total, kills, errors, kill %, spike vs tip), blocks (stuff, touch,
 tool, one-hand, timing), receptions, digs, sets. Plus the score of each set.
+
+## Files of the automatic chain (`auto.py`)
+
+- `people2fps.csv` — `t, conf, x1, y1, x2, y2, blue, black, white, yellow`: everyone near the court, twice a second (1080p pixels).
+- `serves_auto.csv` — one row per rally: `set, rally, t, next_t` (serve and next serve, seconds), `server` (`us`/`them`), `side`
+  (`near`/`far` end line), `near` (which team is near the camera), `us, them` (score *before* the rally), `won`, `p` (how sure).
+- `actions_all.csv` — `rally, t, cls, conf, team, blue, x1, y1, x2, y2`: raw detections of the action model.
+- `who/<id>.pkl` — one file per action or serve: `event`, `people` (box, 17 key points, colours, number probabilities, look) and `balls`.
+  `s<i>` = our serves, `<id>c` = the closer second look at far-side jumps.
+- `stats_auto.csv` — `rally, t, number, kind` (`attack`, `decoy`, `block`, `serve`), `result` (`us`/`them` = the rally ended there and who
+  won it, `play` = the rally went on, `in`, `error?`, `ace?`), `where` along the net, `with` (block partners), `set, score_us, score_them`,
+  `score` (evidence for the player's identity; below 0 = weak).
+- `eval/serve_frames.csv`, `eval/serve_cands.csv` — hand-checked examples the serve reader is trained on. `eval/serves_gt.json`,
+  `eval/gt_player5_*.json` — hand-checked lists the results are measured against.

@@ -45,6 +45,12 @@
    "result": "in"
   },
   {
+   "t": 1709.1,
+   "kind": "block",
+   "result": "them",
+   "found_by": "auto_stats, then checked by eye"
+  },
+  {
    "t": 1767.6,
    "kind": "block",
    "result": "them",
@@ -166,6 +172,12 @@
    "where": "right"
   },
   {
+   "t": 2735.9,
+   "kind": "block",
+   "result": "them",
+   "found_by": "auto_stats, then checked by eye"
+  },
+  {
    "t": 2836.0,
    "kind": "serve",
    "result": "in"
@@ -211,10 +223,22 @@
    "result": "net"
   },
   {
+   "t": 5744.9,
+   "kind": "block",
+   "result": "us",
+   "found_by": "auto_stats, then checked by eye"
+  },
+  {
    "t": 5774.4,
    "kind": "block",
    "result": "them",
    "where": "right+7"
+  },
+  {
+   "t": 5820.6,
+   "kind": "block",
+   "result": "us",
+   "found_by": "auto_stats, then checked by eye"
   },
   {
    "t": 5848.9,
@@ -278,6 +302,12 @@
    "t": 7165.0,
    "kind": "serve",
    "result": "in"
+  },
+  {
+   "t": 7482.5,
+   "kind": "block",
+   "result": "them",
+   "found_by": "auto_stats, then checked by eye"
   },
   {
    "t": 7554.4,

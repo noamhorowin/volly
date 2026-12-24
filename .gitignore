@@ -36,3 +36,8 @@ models/
 .yolo_cfg/
 *.pth
 *.jpg
+
+# small files the automatic chain needs
+!volley/eval/serve_*.csv
+!volley/weights/
+!volley/weights/numbers.pt

@@ -26,6 +26,8 @@ video ──► calibrate ──► track ──► identify ──► points �
 
 ```
 volley/            the local pipeline (no cloud services needed)
+  auto.py            one command from a video to the statistics of the whole team (runs the auto_*.py steps)
+  numbers_net.py     shirt-number reader (weights/numbers.pt); looks.py learns shoes and build during the match
   vstats.py          command-line tool: every stage is a subcommand
   ball.py            classic ball tracker (motion + trajectory fitting)
   rotation.py        5-1 rotation bookkeeping (who is in which position each rally)
@@ -39,7 +41,19 @@ docs/              user guide, architecture, file formats, evaluation
 CONTRIBUTING.md    how to set up, code style, how to submit changes
 ```
 
-## Quick start
+## Quick start: one command
+
+```bash
+cd volley
+python vstats.py calibrate data/match.mp4                                    # once per hall and camera position
+python auto.py --video data/match.mp4 --video-hi data/match_4k.mp4           # everything else, no review step
+```
+
+or, on Windows, drag the video onto `analyze_match.bat`. The result is a Hebrew report of every player of your team (`stats_auto.html`):
+attacks, decoys, blocks and serves, with time, score and who won the rally. How it works:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#statistics-without-a-person-autopy); how often it is right: [docs/EVALUATION.md](docs/EVALUATION.md).
+
+## Quick start: step by step, with a review
 
 ```bash
 cd volley

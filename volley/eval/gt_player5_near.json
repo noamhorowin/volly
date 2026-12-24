@@ -215,6 +215,18 @@
    "result": "in"
   },
   {
+   "t": 4748.2,
+   "kind": "block",
+   "result": "play",
+   "found_by": "auto_stats, then checked by eye"
+  },
+  {
+   "t": 4756.1,
+   "kind": "block",
+   "result": "them",
+   "found_by": "auto_stats, then checked by eye"
+  },
+  {
    "t": 6810.9,
    "kind": "block",
    "result": "them"
@@ -232,6 +244,12 @@
    "t": 6925.4,
    "kind": "block",
    "result": "play"
+  },
+  {
+   "t": 6933.0,
+   "kind": "block",
+   "result": "them",
+   "found_by": "auto_stats, then checked by eye"
   }
  ]
 }

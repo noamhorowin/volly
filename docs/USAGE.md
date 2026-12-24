@@ -5,6 +5,7 @@ previous stage wrote and writes its own, so you can re-run any stage with differ
 without redoing the slow ones. The files are described in [FILE_FORMATS.md](FILE_FORMATS.md).
 
 - [Install](#install)
+- [The short way: one command, no review](#the-short-way-one-command-no-review-autopy)
 - [The workflow for one match](#the-workflow-for-one-match)
 - [Commands](#commands)
 - [Hebrew terms](#hebrew-terms)
@@ -32,6 +33,29 @@ put the EasyOCR models (`craft_mlt_25k.pth`, `english_g2.pth`) in `volley/models
 
 **Windows note.** Install only `opencv-python-headless`. If both `opencv-python` and
 `opencv-python-headless` are installed, `import cv2` fails with a DLL error.
+
+## The short way: one command, no review (`auto.py`)
+
+```bash
+python auto.py --player 5 --video data/match_1080p.mp4 --video-hi data/match_4k.mp4
+```
+
+It needs the court calibration of the hall (`calibrate`, once per camera position), the two videos (1080p for the whole-match scan,
+4K for the close looks; the same file twice works, with fewer readable numbers) and your team's shirt numbers (`--roster`).
+Nothing else: who serves, the score, the serving order and who the middle blockers are is worked out from the video.
+
+| file | content |
+|---|---|
+| `data/stats_auto.csv` | every attack, decoy, block and serve of all your players, with time, set, score and result |
+| `data/stats_auto_5.html` | Hebrew report of one player: totals per set and the list of actions (add `--clips` for a video clip of each) |
+| `data/serves_auto.csv` | every rally: who served, the score, who won |
+
+A two-hour match takes about 1.5–2 hours on a laptop with Intel graphics (`--device intel:gpu`); an NVIDIA card (`--device 0`) is much
+faster. Every step is kept on disk, so an interrupted run continues where it stopped; `--from-step 4` repeats only the last steps, and
+another player of the same match takes a minute: `python auto_stats.py --player 10`.
+
+What it cannot do yet: receptions, digs and sets; attacks on the far side that nobody blocked; tips against spikes.
+How often it is right: [EVALUATION.md](EVALUATION.md).
 
 ## The workflow for one match
 
