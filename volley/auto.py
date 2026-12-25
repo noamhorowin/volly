@@ -89,7 +89,7 @@ def check(game, d):
     alone = [(int(r["us"]), int(r["them"])) for r in csv.DictReader(open(os.path.join(P, d, "serves_auto_sets.csv")))]
     say(f"official score {official.text(real) or 'not on the page'}; counted from the video alone {official.text(alone)}\n")
     json.dump(dict(official=real, alone=alone), open(os.path.join(P, d, "score_check.json"), "w"))
-    return official.text(real) if len(real) == len(alone) else ""
+    return official.text(real)
 
 
 def rallies_from_serves(serves, out, before=5, after_next=7, longest=75):

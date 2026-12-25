@@ -111,7 +111,8 @@ video ─► auto_people.py ─► people2fps.csv ─► auto_serves.py ─► s
    wrong calibration. Without that, moving everybody by 0.3 m was enough to lose a third of the serves. Dynamic
    programming then picks the list of serves that is *also a legal volleyball match*: whoever won the last rally serves,
    sets end at 25 (15) with a lead of two, teams change ends between sets. A serve that was missed or invented makes the score
-   illegal, and that is how it gets repaired. With `--game` the official set scores (`official.py`) check the result and then tighten the rule.
+   illegal, and that is how it gets repaired. With `--game` the official set scores (`official.py`) check the result and then tighten the rule: only chains that end in those scores count,
+   a warm-up that looks like a set is left out, and if the shirts don't show when the teams change ends, the sets are cut at the longest breaks.
 3. **Actions (`tools/action_scan.py`)** — an action model on the near half. It sees only the near side reliably, so when our team is
    far away it sees the *opponent*: their attack means our block, and their block means our attack.
 4. **Who (`auto_who.py`, `numbers_net.py`)** — around every action a window is cut from the 4K video: skeletons, ball, and the shirt

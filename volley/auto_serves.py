@@ -225,6 +225,45 @@ def find_sets(A, C, min_break=75):
     return S
 
 
+def sets_by_breaks(C, n):
+    """n sets when the shirts don't show the changes of ends clearly enough: the longest breaks lie between the sets, and the teams
+    change ends after every set. Both answers to "who starts near the camera" are returned."""
+    good = [c for c in C if c["w"] > 0]
+    if len(good) < 10 * n:
+        return []
+    cut = sorted(sorted(range(1, len(good)), key=lambda i: good[i - 1]["t1"] - good[i]["t0"])[:n - 1]); blocks = [good[i:j] for i, j in zip([0, *cut], [*cut, len(good)])]
+    return [[dict(t0=b[0]["t0"] - 1, t1=b[-1]["t1"] + 1, near_us=[(b[0]["t0"] - 1, (i + first) % 2 == 0)]) for i, b in enumerate(blocks)] for first in (0, 1)]
+
+
+def of_set(C, s):
+    """the candidates of one set, with who would be serving."""
+    q = [c for c in C if s["t0"] <= c["t1"] <= s["t1"] + 20]
+    for c in q:
+        near = [n for t, n in s["near_us"] if t <= c["t1"]][-1:] or [s["near_us"][0][1]]; c["near_us"] = near[0]; c["us"] = (c["side"] == "near") == near[0]
+    return q
+
+
+def match_sets(C, S, scores, mid_set=False):
+    """the stretches of the video that are the sets of the official score. A warm-up before the match is left out, and when the
+    stretches cannot give that score the sets are cut at the longest breaks instead. The evidence of the serves decides."""
+    from itertools import combinations
+    n = len(scores)
+
+    def fit(s, k):
+        q = of_set(C, s); o = decode(q, 15 if max(scores[k]) < 25 else 25, not (k == 0 and mid_set), score=scores[k]); return o[0][0] if o else -1000.
+    skipped = lambda s: sum(max(0, c["w"]) for c in of_set(C, s)); V = {(i, k): fit(s, k) for i, s in enumerate(S) for k in range(n) if 0 <= i - k <= len(S) - n}; found = []
+    if len(S) >= n:
+        I = max(combinations(range(len(S)), n), key=lambda I: sum(V[i, k] for k, i in enumerate(I)) - sum(skipped(s) for i, s in enumerate(S) if i not in I)); found.append((sum(V[i, k] for k, i in enumerate(I)), [S[i] for i in I]))
+    if n <= 4 and (not found or found[0][0] < -500):
+        found += [(sum(fit(s, k) for k, s in enumerate(B)), B) for B in sets_by_breaks(C, n)]
+    if not found:
+        return S
+    v, best = max(found, key=lambda x: x[0])
+    if best is not S:
+        print("sets of the official score:", ", ".join(f"{s['t0'] / 60:.0f}-{s['t1'] / 60:.0f} min" for s in best))
+    return best
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--people", default="data/people2fps.csv"); ap.add_argument("--calib", default="calib.json")
@@ -239,14 +278,12 @@ def main():
     C = calibrate(candidates(A, net_motion(a.video, a.motion, a.calib)), a.train)
     S = find_sets(A, C); win = [w.strip() for w in a.winners.split(",")] if a.winners else []
     scores = [tuple(int(v) for v in x.split(":")) for x in a.scores.split(",")] if a.scores else []; rows = []; summary = []
-    if scores and len(scores) != len(S):
-        print(f"{len(scores)} official set scores, but {len(S)} sets were found in the video: the official scores are not used"); scores = []
+    if scores:
+        found = len(S); S = match_sets(C, S, scores, a.starts_mid_set)
+        if len(S) != len(scores):
+            print(f"{len(scores)} official set scores, but {found} sets were found in the video: the official scores are not used"); scores = []
     for k, s in enumerate(S):
-        q = [c for c in C if s["t0"] <= c["t1"] <= s["t1"] + 20]
-        for c in q:
-            near = [n for t, n in s["near_us"] if t <= c["t1"]][-1:] or [s["near_us"][0][1]]
-            c["near_us"] = near[0]; c["us"] = (c["side"] == "near") == near[0]
-        closed = not (k == 0 and a.starts_mid_set); w = win[k] if k < len(win) and win[k] in ("us", "them") else None; sc = scores[k] if scores else None
+        q = of_set(C, s); closed = not (k == 0 and a.starts_mid_set); w = win[k] if k < len(win) and win[k] in ("us", "them") else None; sc = scores[k] if scores else None
         # the deciding set goes to 15 and is the only one in which the teams change ends inside the set
         for last in ((15 if max(sc) < 25 else 25,) if sc else (15, 25) if len(s["near_us"]) > 1 or k == 4 else (25,)):
             o = decode(q, last, closed, w, score=sc)
