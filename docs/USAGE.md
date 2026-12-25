@@ -37,17 +37,32 @@ put the EasyOCR models (`craft_mlt_25k.pth`, `english_g2.pth`) in `volley/models
 ## The short way: one command, no review (`auto.py`)
 
 ```bash
-python auto.py --player 5 --video data/match_1080p.mp4 --video-hi data/match_4k.mp4
+python auto.py --url "https://www.youtube.com/watch?v=..." --data data/my_match --roster auto --game 63Rzde       # from YouTube
+python auto.py --video data/match_1080p.mp4 --video-hi data/match_4k.mp4 --data data/my_match --roster auto       # from files
 ```
 
-It needs the court calibration of the hall (`calibrate`, once per camera position), the two videos (1080p for the whole-match scan,
-4K for the close looks; the same file twice works, with fewer readable numbers) and your team's shirt numbers (`--roster`).
-Nothing else: who serves, the score, the serving order and who the middle blockers are is worked out from the video.
+**Once per match it asks you one thing:** where the court is. A page opens in your browser with a picture of the match; click the
+crossings of the court lines you can see (four are enough), the net at both antennas, three shirts of your team and the side of the benches.
+The page then draws the court over the picture, so you see at once whether it fits. The camera may stand anywhere behind one half of the
+court, also at an angle. The answer is kept as `calib.json` in the `--data` folder.
+
+Everything else is worked out from the video: who serves, the score, the serving order, the middle blockers, the setter.
+
+| option | meaning |
+|---|---|
+| `--data` | folder of this match; use a new one for every match |
+| `--roster auto` | finds your team's shirt numbers by itself; or give them: `--roster 3,4,5,7` |
+| `--game 63Rzde` | the match on the site of the Israeli association (end of its address). The program first counts the score alone, then compares it with the official one, writes both into the report and corrects its rallies. This is the quickest way to see how far to trust the report of this match |
+| `--scores 25:15,25:18,25:22` | the same correction when you know the score from somewhere else (us:them) |
+| `--video-hi` | 4K file for the close looks; without it fewer numbers are readable |
+| `--calib` | use this calibration file instead of the one in `--data` |
+
+Everything that is printed is also kept in `log.txt` in the `--data` folder. While it runs, Windows is asked not to fall asleep; closing the lid still stops it.
 
 | file | content |
 |---|---|
 | `data/stats_auto.csv` | every attack, decoy, block and serve of all your players, with time, set, score and result |
-| `data/stats_auto_5.html` | Hebrew report of one player: totals per set and the list of actions (add `--clips` for a video clip of each) |
+| `data/stats_auto.html`, `data/stats_auto_5.html` | Hebrew report of the team and of one player: totals per set and the list of actions (add `--clips` for a video clip of each) |
 | `data/serves_auto.csv` | every rally: who served, the score, who won |
 
 On a laptop with Intel graphics (`--device intel:gpu`) it takes a little longer than the video itself: about 2.5 hours for a two-hour match; an NVIDIA card (`--device 0`) is much
@@ -60,7 +75,7 @@ How often it is right: [EVALUATION.md](EVALUATION.md).
 ## The workflow for one match
 
 1. **Get the video:** `download` (YouTube) or copy your own file into `volley/data/`.
-2. **Calibrate once:** `calibrate`. Click the net, both end lines, your team's side and the 4 court corners.
+2. **Calibrate once:** `calibrate`. Click the court lines, the net and three shirts of your team on the page that opens.
 3. **Track:** `track`. This is the slow stage; see [Speed on CPU](#speed-on-cpu).
 4. **Find players:** `identify`, which works from shirt colour plus jersey-number reading.
    Add `--reid` to also find a player whose number isn't readable.
@@ -77,13 +92,14 @@ How often it is right: [EVALUATION.md](EVALUATION.md).
 Downloads with yt-dlp (best quality up to 1080p plus audio).
 
 ### `calibrate VIDEO [--at 60] [--out calib.json]`
-Opens the frame at `--at` seconds. Click in this order:
-1. net LEFT top, 2. net RIGHT top, 3. net LEFT bottom (floor),
-4. any point on YOUR team's side (first set),
-5. a point on the NEAR end line, 6. a point on the FAR end line,
-7–10. court corners: near-left, near-right, far-right, far-left (the floor lines of the volleyball court).
+Opens a page in your browser with the picture at `--at` seconds (buttons show earlier or later ones). It asks for
+1. the crossings of the court lines: corners, attack lines and centre line at both side lines; "can't see it" skips one, four are enough,
+2. the net at both antennas, top and bottom,
+3. the shirts of three players of your team (their colour tells the teams apart; white and black shirts don't work well yet),
+4. the side of the picture on which the benches are.
 
-Press `q` to finish early. Re-run it if the camera moved: `track` warns when it does.
+"Near" is the half close to the camera, left and right are those of a player on that half who looks at the net. At the end the court is
+drawn over the picture: if the lines don't lie on the real ones, go back and correct the point it names. Re-run it if the camera moved.
 
 ### `track VIDEO [options]`
 Detects people with YOLO11-pose, follows them with ByteTrack, finds the ball, and reads jersey numbers.

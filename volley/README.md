@@ -5,7 +5,7 @@ Pick a team (by shirt colour) and a player (jersey number + look), get attack / 
 ## Pipeline
 ```
 python vstats.py download <youtube-url> --out match.mp4
-python vstats.py calibrate match.mp4            # net, scoreboard, our side (once per video)
+python vstats.py calibrate match.mp4            # click the court lines and the net on a page in the browser (once per video)
 python vstats.py track match.mp4                # YOLO11-pose + ByteTrack + ball + jersey OCR
 python vstats.py identify --video match.mp4             # every Ramat Aviv number (or --number 5)
 python vstats.py points                         # count the score from the video (serve-side rule), no scoreboard needed

@@ -27,6 +27,8 @@ video ──► calibrate ──► track ──► identify ──► points �
 ```
 volley/            the local pipeline (no cloud services needed)
   auto.py            one command from a video to the statistics of the whole team (runs the auto_*.py steps)
+  calibrate.py       browser page on which the court is clicked, once per match; view.py makes any camera position work
+  official.py        reads the official set scores (iva.org.il) to check and correct a run
   numbers_net.py     shirt-number reader (weights/numbers.pt); looks.py learns shoes and build during the match
   vstats.py          command-line tool: every stage is a subcommand
   ball.py            classic ball tracker (motion + trajectory fitting)
@@ -45,11 +47,11 @@ CONTRIBUTING.md    how to set up, code style, how to submit changes
 
 ```bash
 cd volley
-python vstats.py calibrate data/match.mp4                                    # once per hall and camera position
-python auto.py --video data/match.mp4 --video-hi data/match_4k.mp4           # everything else, no review step
+python auto.py --url "https://www.youtube.com/watch?v=..." --data data/my_match --roster auto     # from YouTube
+python auto.py --video data/match.mp4 --data data/my_match --roster auto                         # from a file
 ```
 
-or, on Windows, drag the video onto `analyze_match.bat`. The result is a Hebrew report of every player of your team (`stats_auto.html`):
+or, on Windows, drag the video onto `analyze_match.bat`. A page opens once and asks you to click the court lines; everything after that runs alone. The result is a Hebrew report of every player of your team (`stats_auto.html`):
 attacks, decoys, blocks and serves, with time, score and who won the rally. How it works:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#statistics-without-a-person-autopy); how often it is right: [docs/EVALUATION.md](docs/EVALUATION.md).
 
@@ -62,7 +64,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python vstats.py download "https://www.youtube.com/watch?v=..." --out data/match.mp4
-python vstats.py calibrate data/match.mp4            # click 10 points once per video
+python vstats.py calibrate data/match.mp4            # click the court lines once per video
 python vstats.py track data/match.mp4 --stride 5     # CPU: every 5th frame
 python vstats.py identify --video data/match.mp4     # find every player of your team
 python vstats.py points                              # score, sets, who served each rally

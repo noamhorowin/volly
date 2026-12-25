@@ -24,6 +24,9 @@ def ov_model(pt, w, h):
     return d
 
 
+OURS = [100, 130, 90, 35]                       # our shirt: hue from, to, least saturation, least brightness; calib.json "ours_hsv"
+
+
 def shirt_colors(img, b):
     import cv2
     x1, y1, x2, y2 = b; bw, bh = x2 - x1, y2 - y1
@@ -31,7 +34,7 @@ def shirt_colors(img, b):
     if c is None or c.size == 0:
         return 0., 0., 0., 0.
     q = cv2.cvtColor(c, cv2.COLOR_BGR2HSV); H, S, Vv = q[..., 0], q[..., 1], q[..., 2]
-    return (float(((H > 100) & (H < 130) & (S > 90) & (Vv > 35)).mean()), float((Vv < 60).mean()),
+    return (float(((H > OURS[0]) & (H < OURS[1]) & (S > OURS[2]) & (Vv > OURS[3])).mean()), float((Vv < 60).mean()),
             float(((S < 70) & (Vv > 150)).mean()), float(((H > 20) & (H < 35) & (S > 130) & (Vv > 130)).mean()))
 
 
@@ -41,8 +44,8 @@ def main():
     ap.add_argument("--start", type=float, default=0); ap.add_argument("--end", type=float, default=7620)
     ap.add_argument("--model", default="yolo11s.pt"); ap.add_argument("--device", default="intel:gpu")
     ap.add_argument("--fps", type=float, default=2); ap.add_argument("--conf", type=float, default=0.25)
-    ap.add_argument("--out", default="data/people2fps.csv")
-    a = ap.parse_args()
+    ap.add_argument("--calib", default="calib.json"); ap.add_argument("--out", default="data/people2fps.csv")
+    a = ap.parse_args(); from view import View; OURS[:] = View(a.calib).ours
     import logging
     from ultralytics import YOLO
     logging.getLogger("ultralytics").setLevel(logging.ERROR)

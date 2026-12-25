@@ -38,6 +38,7 @@ models/
 *.jpg
 
 # small files the automatic chain needs
-!volley/eval/serve_*.csv
+!volley/eval/serve_train.npz
+!volley/eval/rallies_gt.csv
 !volley/weights/
 !volley/weights/numbers.pt

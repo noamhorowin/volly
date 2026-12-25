@@ -37,9 +37,16 @@ def merge(rows, gap=.7, dist=1.0, min_conf=.35):
     return [e for e in out if e["conf"] >= min_conf]
 
 
-def window(e, far):
+def window(e, far, view=None):
     """time window and 4K crop (x, y, w, h) + output size for one event."""
     x1, y1, x2, y2 = [2 * v for v in e["box"]]; cx, h = (x1 + x2) / 2, y2 - y1
+    if view is not None and view.custom and (far or e.get("close")):
+        if e.get("kind") == "serve":
+            x, y, w, h = [2 * v for v in view.end_line_window(False)]; w, h = max(w, h * 5 / 3), max(h, w * 3 / 5); w, h = min(w, 3840), min(h, 2160)
+            return e["t"] - 3, 3.6, 3, (int(np.clip(x, 0, 3840 - w)), int(np.clip(y, 0, 2160 - h)), int(w), int(h)), (960, 576)
+        y, s = view.tape(cx / 2); w, h, up = [v * s for v in ((900, 600, 262) if e.get("close") else (1200, 720, 302))]
+        box = (int(np.clip(cx - w / 2, 0, 3840 - w)), int(np.clip(2 * y - up, 0, 2160 - h)), int(w), int(h))
+        return (e["t"] - .55, 1.15, 10, box, (960, 640)) if e.get("close") else (e["t"] - 1.9, 2.9, 6, box, (960, 576))
     if e.get("kind") == "serve":
         if far:
             return e["t"] - 3, 3.6, 3, (1240, 600, 1200, 720), (960, 576)
@@ -52,7 +59,7 @@ def window(e, far):
     s = int(max(560, 1.75 * h)); return e["t"] - .8, 1.5, 10, (int(np.clip(cx - s / 2, 0, 3840 - s)), int(np.clip(y1 - .28 * s, 0, 2160 - s)), s, s), (640, 640)
 
 
-def serve_events(serves, people):
+def serve_events(serves, people, view=None):
     """our own serves as extra events (kind = serve): the server stands still behind the line, number to the camera
     or on the back. near: around the deepest player; far: the whole far end line."""
     d = {}
@@ -65,6 +72,8 @@ def serve_events(serves, people):
         t = float(r["t"]); far = r["side"] == "far"; box = [820, 0, 1020, 0]
         if not far:
             P = [p for dt in (0, -.5, -1, -1.5, -2) for p in d.get(round(t + dt, 1), []) if p[4] > .25 and p[3] - p[1] > 110]
+            if view is not None and view.custom:                    # deepest player of ours on or behind the court
+                P = [(v, p) for p in P for (u, v) in view.uv([p[:4]]) if -1.5 < u < 10.5 and 15 < v < 23]; P = [max(P)[1]] if P else []
             if not P:
                 continue
             box = max(P, key=lambda p: p[3])[:4]
@@ -79,7 +88,7 @@ def main():
     ap.add_argument("--people", default="data/people2fps.csv", help="for the servers; empty = skip serves")
     ap.add_argument("--no-close", action="store_true", help="skip the second, closer look at far-side jumps")
     ap.add_argument("--out", default="data/who"); ap.add_argument("--limit", type=int, default=0)
-    a = ap.parse_args()
+    ap.add_argument("--calib", default="calib.json"); a = ap.parse_args(); from view import View; view = View(a.calib); import auto_people; auto_people.OURS[:] = view.ours
     import logging
     from ultralytics import YOLO
     logging.getLogger("ultralytics").setLevel(logging.ERROR)
@@ -87,11 +96,14 @@ def main():
     for f in a.actions.split(","):
         rows += [{**r, "t": float(r["t"]), "conf": float(r["conf"]), **{k: float(r[k]) for k in ("x1", "y1", "x2", "y2")}} for r in csv.DictReader(open(f))]
     S = [(float(r["t"]), r["near"]) for r in csv.DictReader(open(a.serves))]; st = np.array([s[0] for s in S])
+    if view.custom:                                         # a slanting view shows actions across the net as well; the same moment is seen from our side too
+        near = lambda t: S[int(np.abs(st - t).argmin())][1] == "us"
+        rows = [r for r in rows if float(r["blue"]) > .08 and near(r["t"]) or float(r["blue"]) < .3 and not near(r["t"])]
     E = merge(rows)
     for i, e in enumerate(E):
         e["id"] = i; e["far"] = S[int(np.abs(st - e["t"]).argmin())][1] != "us"        # our team is across the net
         e["kind"] = "action"
-    for i, e in enumerate(serve_events(a.serves, a.people) if a.people else []):
+    for i, e in enumerate(serve_events(a.serves, a.people, view) if a.people else []):
         E.append({**e, "id": f"s{i}"})
     if not a.no_close:
         E += [{**e, "id": f"{e['id']}c", "close": True} for e in E if e["far"] and e["kind"] == "action"]
@@ -103,7 +115,7 @@ def main():
         todo = todo[::max(1, len(todo) // a.limit)][:a.limit]
     print(len(E), "events,", len(todo), "to do", flush=True)
     M = {}
-    for size in sorted({window(e, e["far"])[4] for e in todo}):
+    for size in sorted({window(e, e["far"], view)[4] for e in todo}):
         for name, task in (("yolo11s-pose.pt", "pose"), ("yolo11s.pt", "detect")):
             M[size, task] = YOLO(ov_model(name, *size) if a.device.startswith("intel") else name, task=task)
     Q = queue.Queue(6); it = iter(todo); lock = threading.Lock()
@@ -114,7 +126,7 @@ def main():
                 e = next(it, None)
             if e is None:
                 break
-            t0, dur, fps, (x, y, w, h), (W, H) = window(e, e["far"]); t0 = max(0, t0)
+            t0, dur, fps, (x, y, w, h), (W, H) = window(e, e["far"], view); t0 = max(0, t0)
             b = subprocess.run([ff, "-v", "error", "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", a.video_hi, "-vf", f"fps={fps},crop={w / zoom:.0f}:{h / zoom:.0f}:{x / zoom:.0f}:{y / zoom:.0f},scale={W}:{H}",
                                 "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True).stdout
             n = len(b) // (W * H * 3); Q.put((e, [t0 + k / fps for k in range(n)], np.frombuffer(b[:n * W * H * 3], np.uint8).reshape(n, H, W, 3), x, y, w / W))

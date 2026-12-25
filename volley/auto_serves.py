@@ -4,9 +4,10 @@
 
 How it works
 ------------
-1. formation : every half second the players' feet are put on the court plan. A small classifier says which side
-               stands in serving formation (server behind the line, the rest at the net) or whether nobody does.
-               It learns from eval/serve_frames.csv (hand-labelled moments) each time it runs: about 2 s.
+1. formation : every half second the players' feet are put on the court plan, in metres. A small classifier says which
+               side stands in serving formation (server behind the line, nobody else deep) or whether nobody does. It
+               learns from eval/serve_train.npz each time it runs: hand-checked moments of one match, as filmed and as
+               seven simulated cameras in other places would have filmed them (tools/serve_train.py).
 2. candidates: a serve is a stretch of seconds in which one side keeps the serving formation.
 3. rules     : whoever serves the next rally won this one. For each set the chain of serves is chosen that has the
                strongest evidence AND ends in a legal score (25 or 15, two points ahead). Huddles, time-outs and
@@ -17,88 +18,98 @@ import argparse, csv, json, os
 import numpy as np
 import pandas as pd
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-FEATS = ["n_near", "d0", "d1", "d2", "d3", "d4", "deep13", "mid", "net", "behind", "beh_h", "beh_shirt", "left_people",
-         "spread_u", "deep_spread", "n_far", "far_v", "far_vmin", "far_spread", "far_net", "far_behind", "far_beh_right"]
+HERE = os.path.dirname(os.path.abspath(__file__)); TRAIN = os.path.join(HERE, "eval", "serve_train.npz")
+ONE_SIDE = ["on", "net3", "mid", "deep", "d0", "d1", "d2", "d3", "d4", "beh", "beh_d", "beh_h", "spread", "deep_spread"]    # n_... near side, f_... far side
+NOW = [a + "_" + k for a in "nf" for k in ONE_SIDE]
+SLOW = [a + "_" + k for a in "nf" for k in ("on", "net3", "deep", "d0", "d1", "d2", "beh", "spread")]
+FEATS = NOW + [f + "_m" for f in SLOW] + [a + "_" + k for a in "nf" for k in ("beh5", "behmax5", "still", "gap", "gap2", "tot")]
+MOTION_LEVEL = 7.52                              # median motion at the net in the reference match
 
 
-BASE = list(FEATS)
-SLOW = ["n_near", "d0", "d1", "d2", "deep13", "net", "behind", "spread_u", "deep_spread", "n_far", "far_net", "far_behind"]
-FEATS = FEATS + [f + "_m" for f in SLOW] + ["behind_5s", "beh_h_5s", "still", "gap", "gap2", "deepcount", "deep_in", "tot"]
-U_MIN = -0.2
-
-
-def court_matrix(calib):
+def on_court(people, view, chunk=600):
+    """everybody in court metres: u across (0..9), v along (0 far end line .. 9 net .. 18 near end line), h = height in metres.
+    Line judges, ball boys, coaches and substitutes stand on one spot for minutes and players do not: spots outside the
+    playing area that are taken more than 30% of a ten minute stretch are left out."""
     import cv2
-    return cv2.getPerspectiveTransform(np.float32(calib["court_corners"]), np.float32([[0, 18], [9, 18], [9, 0], [0, 0]]))
+    m = view.uv(people[["x1", "y1", "x2", "y2"]].values); s = np.abs(view.px_per_m(np.clip(m[:, 0], -12, 21), np.clip(m[:, 1], -9, 21)))
+    d = pd.DataFrame(dict(t=people.t.values, u=m[:, 0], v=m[:, 1], h=(people.y2 - people.y1).values / np.maximum(s, 1), blue=people.blue.values))
+    d = d[(d.u > -4) & (d.u < 13) & (d.v > -9) & (d.v < 26) & (d.h > .9) & (d.h < 2.9)].reset_index(drop=True)
+    outside = ((d.u < .2) | (d.u > 8.8) | (d.v > 17.4) | (d.v < .6)).values; k = (d.t // chunk).astype(int).values; still = np.zeros(len(d), bool)
+    a, b = np.floor(d.u / .5).astype(int).values + 20, np.floor(d.v / .75).astype(int).values + 20
+    for c in np.unique(k):
+        i = np.flatnonzero((k == c) & outside); share = np.zeros((70, 70))
+        for (x, y), n in pd.DataFrame(dict(a=a[i], b=b[i], t=d.t.values[i])).drop_duplicates().groupby(["a", "b"]).size().items():
+            share[x, y] = n / d.t[k == c].nunique()
+        still[i] = (cv2.blur(share, (3, 3), borderType=cv2.BORDER_CONSTANT) * 9)[a[i], b[i]] > .3
+    return d[~still]
 
 
-def frame_features(g, H):
-    """g: people of one frame (x1 y1 x2 y2 blue black). u: metres across, v: metres from the far end line (0..18)."""
-    x = ((g.x1 + g.x2) / 2).values; y = g.y2.values; h = (g.y2 - g.y1).values
-    p = np.c_[x, y, np.ones(len(x))] @ H.T; u, v = p[:, 0] / p[:, 2], p[:, 1] / p[:, 2]
-    half = (y > 600) & (h > 70)
-    N = half & (v > 9.3) & (v < 17.6) & (u > U_MIN) & (u < 10.8)                   # near team on court (coaches stand at u < 0)
-    B = half & (v >= 17.6) & (u > -6) & (u < 14)                                   # behind the near end line
-    F = (~half) & (y > 495) & (y < 610) & (h > 45) & (u > -1.5) & (u < 10.5)        # far team on court
-    W = (~half) & (y > 430) & (y <= 512) & (h > 45) & (x > 640) & (x < 1200)        # behind the far end line
-    d = np.r_[np.sort(v[N])[::-1], np.zeros(5)][:5]; deep = (v > 12) & N; shirt = g.blue.values + g.black.values
-    f = dict(n_near=N.sum(), deep13=((v > 12.5) & N).sum(), mid=((v > 11) & (v <= 12.5) & N).sum(), net=((v <= 11) & N).sum(),
-             behind=B.sum(), beh_h=h[B].max() if B.any() else 0, beh_shirt=max(np.r_[shirt[B], 0]),
-             left_people=((x < 470) & (y > 560)).sum(), spread_u=np.std(u[N]) if N.sum() > 1 else 0,
-             deep_spread=np.ptp(u[deep]) if deep.sum() > 1 else 0, n_far=F.sum(), far_v=np.mean(v[F]) if F.any() else 5,
-             far_vmin=np.min(v[F]) if F.any() else 5, far_spread=np.std(u[F]) if F.sum() > 1 else 0, far_net=((v > 6.5) & F).sum(),
-             far_behind=W.sum(), far_beh_right=(W & (x > 980)).sum())
-    f.update({f"d{k}": d[k] for k in range(5)})
-    f["nb"] = int((g.blue.values[N] > .3).sum()); f["nk"] = int((g.black.values[N] > .5).sum())
-    return f
+def formation(u, d, h):
+    """one side of the net in one frame; d = metres from the net. A serving side has nobody deep but one man behind the line."""
+    wide = (u > -.8) & (u < 9.8); on = wide & (d > .2) & (d < 8.8); back = wide & (d >= 8.8) & (d < 16); q = d[on]; deep = u[on & (d > 3.8)]
+    return [on.sum(), (q <= 3).sum(), ((q > 3) & (q <= 4.5)).sum(), (q > 4.5).sum(), *np.r_[np.sort(q)[::-1], np.zeros(5)][:5], back.sum(), d[back].min() - 9 if back.any() else 6,
+            h[back].max() if back.any() else 0, np.std(u[on]) if on.sum() > 1 else 0, np.ptp(deep) if len(deep) > 1 else 0]
 
 
 def series(people, calib):
-    H = court_matrix(calib); d = pd.read_csv(people) if isinstance(people, str) else people
-    D = pd.DataFrame([dict(frame_features(g, H), t=t) for t, g in d.groupby("t")]).sort_values("t").reset_index(drop=True)
-    return slow_features(D)
+    """the measurements of both sides every half second."""
+    from view import View
+    people = pd.read_csv(people) if isinstance(people, str) else people; d = on_court(people, View(calib)); frames = dict(tuple(d.groupby("t"))); none = d.iloc[:0]; R = []
+    for t in np.sort(people.t.unique()):
+        q = frames.get(t, none); u, v, h = q.u.values, q.v.values, q.h.values; near = (v > 9.5) & (v < 17.8) & (u > -.8) & (u < 9.8)
+        R.append([t, *formation(u, v - 9, h), *formation(u, 9 - v, h), (q.blue.values[near] > .3).sum(), near.sum()])
+    return slow_features(pd.DataFrame(R, columns=["t", *NOW, "near_blue", "near_all"]))
 
 
 def slow_features(D):
-    """the serving formation is held for seconds, a rally is not: add 2.5 s means and the server's last 5 s."""
-    r = D[SLOW].rolling(5, center=True, min_periods=1)
-    D = pd.concat([D, r.mean().add_suffix("_m")], axis=1)
-    D["behind_5s"] = D.behind.rolling(10, min_periods=1).mean(); D["beh_h_5s"] = D.beh_h.rolling(10, min_periods=1).max()
-    D["still"] = D[["d0", "d1", "d2", "spread_u"]].rolling(5, center=True, min_periods=2).std().sum(axis=1)
-    V = D[["d0", "d1", "d2", "d3", "d4"]]
-    D["gap"] = D.d0 - D.d1; D["gap2"] = D.d1 - D.d2; D["tot"] = D.n_near + D.behind
-    D["deepcount"] = (V > 12).sum(axis=1); D["deep_in"] = ((V > 12) & (V < 16.3)).sum(axis=1)
+    """the serving formation is held for seconds, a rally is not: add 2.5 s means and the last 5 s behind the line."""
+    D = pd.concat([D, D[SLOW].rolling(5, center=True, min_periods=1).mean().add_suffix("_m")], axis=1)
+    for a in "nf":
+        D[a + "_beh5"] = D[a + "_beh"].rolling(10, min_periods=1).mean(); D[a + "_behmax5"] = D[a + "_beh_h"].rolling(10, min_periods=1).max()
+        D[a + "_still"] = D[[a + "_d0", a + "_d1", a + "_d2", a + "_spread"]].rolling(5, center=True, min_periods=2).std().sum(axis=1)
+        D[a + "_gap"] = D[a + "_d0"] - D[a + "_d1"]; D[a + "_gap2"] = D[a + "_d1"] - D[a + "_d2"]; D[a + "_tot"] = D[a + "_on"] + D[a + "_beh"]
     return D
 
 
-def classify(D, train):
-    """probability of a near / far serving formation per half second (mean of a tree and a linear model)."""
+def two_models(X, y, balanced, C, trees, leaf):
+    """a forest of trees and a linear model; what they agree on carries over to other matches better than either alone."""
     from sklearn.ensemble import ExtraTreesClassifier
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
-    T = pd.read_csv(train) if isinstance(train, str) else train
-    P = 0
-    for m in (ExtraTreesClassifier(400, min_samples_leaf=5, class_weight="balanced", random_state=0),
-              make_pipeline(StandardScaler(), LogisticRegression(C=.03, class_weight="balanced", max_iter=3000))):
-        m.fit(T[FEATS], T.y); P = P + m.predict_proba(D[FEATS]) / 2
-    k = [.25, .5, .25]; cls = sorted(T.y.unique())
-    for c, n in (("f", "far"), ("n", "near")):
-        D[n] = np.convolve(P[:, cls.index(c)], k, "same")
+    w = "balanced" if balanced else None
+    M = [ExtraTreesClassifier(trees, min_samples_leaf=leaf, class_weight=w, random_state=0, n_jobs=-1).fit(X, y), make_pipeline(StandardScaler(), LogisticRegression(C=C, class_weight=w, max_iter=3000)).fit(X, y)]
+    return lambda Q: sum(m.predict_proba(Q) for m in M) / 2
+
+
+def classify(D, train=TRAIN):
+    """probability of a near / far serving formation per half second. train: file, or (X, y) with y = f, n or x (neither)."""
+    if isinstance(train, str):
+        z = np.load(train); train = z["frames"].astype(np.float32), z["frame_y"]
+    P = two_models(*train, True, .03, 300, 5)(D[FEATS].values.astype(np.float32)); D = D.copy()
+    for i, n in ((0, "far"), (1, "near")):         # classes in alphabetical order: f, n, x
+        D[n] = np.convolve(P[:, i], [.25, .5, .25], "same")
     return D
 
 
 def sides(D, win=60):
-    """+1 where our shirts are on the near side, -1 where the opponents are."""
-    s = (D.nb - D.nk).rolling(int(win * 2), center=True, min_periods=20).mean()
-    return np.where(s > 0, 1, -1)
+    """+1 where our shirts are on the near side, -1 where the opponents are. The border lies between the two levels seen in this match."""
+    s = (D.near_blue / D.near_all.clip(lower=3)).rolling(int(win * 2), center=True, min_periods=20).mean(); lo, hi = np.nanpercentile(s, [10, 90])
+    return np.where(s > ((lo + hi) / 2 if hi - lo > .25 else .3), 1, -1)
 
 
-def net_motion(video, path):
+def net_motion(video, path, calib=None):
     """how much moves around the net, 4 values a second (cached in `path`); a serve is followed by motion."""
+    from view import View
+    w = View(calib) if calib else None; x1, y1, x2, y2 = 45, 38, 140, 64
+    if w and w.custom:
+        q = w.quad; a, b, s = q[:, 0].min(), q[:, 0].max(), (q[1, 0] - q[0, 0]) / 666; t = q[:2, 1].min()
+        x1, x2, y1, y2 = [int(np.clip(v / 10, 0, m)) for v, m in ((a - 142 * s, 190), (b + 142 * s, 192), (t - 31 * s, 106), (t + 229 * s, 108))]
+
+    def level(m):                                  # another distance and light: the same typical level as in the reference match
+        return m * MOTION_LEVEL / max(np.median(m), 1e-3) if w and w.custom else m
     if os.path.exists(path):
-        return np.load(path)
+        return level(np.load(path))
     import subprocess
     import vstats as V
     p = subprocess.Popen([V.ffmpeg_exe(), "-v", "error", "-i", video, "-vf", "fps=4,scale=192:108", "-f", "rawvideo", "-pix_fmt", "gray", "-"], stdout=subprocess.PIPE)
@@ -107,47 +118,38 @@ def net_motion(video, path):
         b = p.stdout.read(192 * 108)
         if len(b) < 192 * 108:
             break
-        g = np.frombuffer(b, np.uint8).reshape(108, 192).astype(np.int16)[38:64, 45:140]
+        g = np.frombuffer(b, np.uint8).reshape(108, 192).astype(np.int16)[y1:y2, x1:x2]
         m.append(0.0 if prev is None else float(np.abs(g - prev).mean())); prev = g
-    np.save(path, np.array(m)); return np.array(m)
+    np.save(path, np.array(m)); return level(np.array(m))
 
 
 def candidates(A, motion, hi=.42, minlen=1.5, gap=2.5):
     """stretches in which one side keeps the serving formation, with the measurements the calibration uses (key f)."""
-    C = []
-    for side in ("near", "far"):
-        cur = None; other = A["far" if side == "near" else "near"].values
-        for i, (t, p) in enumerate(zip(A.t, A[side])):
+    C = []; ts = A.t.values; prob = dict(near=A.near.values, far=A.far.values)
+    for side, other in (("near", prob["far"]), ("far", prob["near"])):
+        cur = None
+        for i, (t, p) in enumerate(zip(ts, prob[side])):
             if p < hi:
                 continue
             if cur and t - cur["t1"] <= gap and not (other[cur["i"] + 1:i] > .6).any():
                 cur["s"] += .5 * p; cur["n"] += 1; cur["t1"] = t; cur["i"] = i
             else:
                 cur = dict(side=side, t0=t, t1=t, s=.5 * p, n=1, i=i); C.append(cur)
-    C = sorted([c for c in C if c["n"] >= minlen * 2], key=lambda c: c["t1"])
-    mean = lambda x: float(np.mean(x)) if len(x) else 0.0
+    C = sorted([c for c in C if c["n"] >= minlen * 2], key=lambda c: c["t1"]); mean = lambda x: float(np.mean(x)) if len(x) else 0.0
     for c in C:
-        k = int(c["t1"] * 4); g = A[(A.t >= c["t0"]) & (A.t <= c["t1"])]; p = g[c["side"]].values
-        after = A[(A.t > c["t1"]) & (A.t <= c["t1"] + 4)]
-        c["f"] = [min(c["s"], 12), np.log1p(c["n"]), c["s"] / c["n"] * 2, p.max(), p[-6:].mean(), float(c["side"] == "near"),
-                  mean(motion[k + 2:k + 18]), mean(motion[max(0, k - 12):k + 1]), mean(motion[k + 18:k + 36]), min(c["n"], 4),
-                  g.n_far.mean(), g.n_near.mean(), g.far_net.mean(), g.net.mean(), g.n_far.min(), g.n_near.values[-4:].mean(),
-                  g.n_far.values[-4:].mean(), mean(after.n_near), mean(after.n_far), g.beh_shirt.max()]
+        k = int(c["t1"] * 4); g = A[(ts >= c["t0"]) & (ts <= c["t1"])]; after = A[(ts > c["t1"]) & (ts <= c["t1"] + 4)]; p = g[c["side"]].values; a, o = ("n", "f") if c["side"] == "near" else ("f", "n")
+        c["f"] = [min(c["s"], 12), np.log1p(c["n"]), c["s"] / c["n"] * 2, p.max(), p[-6:].mean(), float(a == "n"), mean(motion[k + 2:k + 18]), mean(motion[max(0, k - 12):k + 1]), mean(motion[k + 18:k + 36]),
+                  min(c["n"], 4), g[o + "_on"].mean(), g[a + "_on"].mean(), g[a + "_net3"].mean(), g[o + "_deep"].mean(), g[a + "_beh"].values[-6:].mean(), g[o + "_beh"].values[-6:].mean(),
+                  *((after[a + "_on"].mean() - g[a + "_on"].mean(), after[o + "_deep"].mean() - g[o + "_deep"].mean(), after[a + "_beh"].mean()) if len(after) else (0, 0, 0))]
         c["f"] = [0.0 if x != x else float(x) for x in c["f"]]
     return C
 
 
-def calibrate(C, train):
-    """adds w = log-odds that a candidate is a real serve, learned from hand-checked candidates."""
-    from sklearn.ensemble import ExtraTreesClassifier
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.pipeline import make_pipeline
-    from sklearn.preprocessing import StandardScaler
-    T = pd.read_csv(train) if isinstance(train, str) else train
-    X, y = T[[c for c in T if c.startswith("f")]].values, T.y.values; Q = np.array([c["f"] for c in C]); p = 0
-    for m in (make_pipeline(StandardScaler(), LogisticRegression(C=.2, max_iter=3000)), ExtraTreesClassifier(500, min_samples_leaf=4, random_state=0)):
-        p = p + m.fit(X, y).predict_proba(Q)[:, 1] / 2
-    for c, q in zip(C, p):
+def calibrate(C, train=TRAIN):
+    """adds w = log-odds that a candidate is a real serve, learned from hand-checked candidates. train: file, or (X, y)."""
+    if isinstance(train, str):
+        z = np.load(train); train = z["cands"], z["cand_y"]
+    for c, q in zip(C, two_models(*train, False, .2, 400, 4)(np.array([c["f"] for c in C]))[:, 1] if C else []):
         q = float(np.clip(q, .02, .98)); c["w"] = float(np.log(q / (1 - q)))
     return C
 
@@ -156,12 +158,13 @@ def legal_end(a, b, target):
     return (a >= target or b >= target) and abs(a - b) >= 2
 
 
-def decode(C, target, closed=True, winner=None, min_gap=13):
+def decode(C, target, closed=True, winner=None, min_gap=13, score=None):
     """best chain of serves of one set. C needs w (log-odds) and us (our team would be the server).
     State = (who serves, our points, their points) before the rally: the side that serves rally k+1 won rally k.
     closed: the set is on video from 0:0 to a legal end. winner: "us" / "them" when a person knows who won the set.
+    score: the official (our points, their points) of the set, when known: only chains that can end there count.
     Returns [(value, (our points, their points), [candidate indices]), ...], best first."""
-    n = len(C); best = [{} for _ in range(n)]; pre = np.r_[0, np.cumsum([max(0, c["w"]) for c in C])]
+    n = len(C); best = [{} for _ in range(n)]; pre = np.r_[0, np.cumsum([max(0, c["w"]) for c in C])]; most = score or (99, 99)
     for j in range(n):
         s = C[j]["us"]; best[j][(s, 0, 0)] = (C[j]["w"] - pre[j], None)
         for i in range(j - 1, -1, -1):
@@ -173,7 +176,7 @@ def decode(C, target, closed=True, winner=None, min_gap=13):
             step = C[j]["w"] - (pre[j] - pre[i + 1]) - .03 * max(0, dt - 60)       # skipping good evidence or time costs
             for (ps, a, b), (v, _) in best[i].items():
                 na, nb = a + s, b + (not s)
-                if closed and (legal_end(na, nb, target) or max(na, nb) > target + 9):
+                if na > most[0] or nb > most[1] or closed and (legal_end(na, nb, target) or max(na, nb) > target + 9):
                     continue
                 q = (s, na, nb)
                 if q not in best[j] or v + step > best[j][q][0]:
@@ -182,11 +185,13 @@ def decode(C, target, closed=True, winner=None, min_gap=13):
     for j in range(n):
         for k, (v, _) in best[j].items():
             v = v - (pre[n] - pre[j + 1])
-            for won in ((True, False) if closed else (None,)):
+            for won in ((score[0] > score[1],) if score else (True, False) if closed else (None,)):
                 fa, fb = k[1] + (won is True), k[2] + (won is False)
-                if closed and (not legal_end(fa, fb, target) or (winner and (fa > fb) != (winner == "us"))):
+                if closed and (not legal_end(fa, fb, target) or (winner and (fa > fb) != (winner == "us"))) or closed and score and (fa, fb) != tuple(score):
                     continue
-                ends.append((v, (fa, fb), j, k))
+                gap = .5 * (score[0] - fa + score[1] - fb) if score else 0          # points played before the video starts
+                if gap >= 0:
+                    ends.append((v - gap, (fa, fb), j, k))
     ends.sort(key=lambda e: -e[0]); out, seen = [], set()
     for v, f, j, k in ends:
         if f in seen:
@@ -224,39 +229,42 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--people", default="data/people2fps.csv"); ap.add_argument("--calib", default="calib.json")
     ap.add_argument("--video", default="data/game.f614.mp4"); ap.add_argument("--motion", default="data/motion4fps.npy")
-    ap.add_argument("--frames", default=os.path.join(HERE, "eval", "serve_frames.csv")); ap.add_argument("--cands", default=os.path.join(HERE, "eval", "serve_cands.csv"))
+    ap.add_argument("--train", default=TRAIN, help="checked examples to learn from (tools/serve_train.py)")
     ap.add_argument("--winners", default="", help="optional, when you know them: us,them,us,... one per set")
+    ap.add_argument("--scores", default="", help="optional: the official score of every set, us:them, e.g. 25:15,25:18,25:22")
     ap.add_argument("--starts-mid-set", action="store_true", help="the video starts in the middle of the first set")
     ap.add_argument("--out", default="data/serves_auto.csv")
     a = ap.parse_args()
-    A = classify(series(a.people, json.load(open(a.calib))), a.frames)
-    C = calibrate(candidates(A, net_motion(a.video, a.motion)), a.cands)
+    A = classify(series(a.people, json.load(open(a.calib))), a.train)
+    C = calibrate(candidates(A, net_motion(a.video, a.motion, a.calib)), a.train)
     S = find_sets(A, C); win = [w.strip() for w in a.winners.split(",")] if a.winners else []
-    rows = []; summary = []
+    scores = [tuple(int(v) for v in x.split(":")) for x in a.scores.split(",")] if a.scores else []; rows = []; summary = []
+    if scores and len(scores) != len(S):
+        print(f"{len(scores)} official set scores, but {len(S)} sets were found in the video: the official scores are not used"); scores = []
     for k, s in enumerate(S):
         q = [c for c in C if s["t0"] <= c["t1"] <= s["t1"] + 20]
         for c in q:
             near = [n for t, n in s["near_us"] if t <= c["t1"]][-1:] or [s["near_us"][0][1]]
             c["near_us"] = near[0]; c["us"] = (c["side"] == "near") == near[0]
-        closed = not (k == 0 and a.starts_mid_set); w = win[k] if k < len(win) and win[k] in ("us", "them") else None
+        closed = not (k == 0 and a.starts_mid_set); w = win[k] if k < len(win) and win[k] in ("us", "them") else None; sc = scores[k] if scores else None
         # the deciding set goes to 15 and is the only one in which the teams change ends inside the set
-        for last in ((15, 25) if len(s["near_us"]) > 1 or k == 4 else (25,)):
-            o = decode(q, last, closed, w)
+        for last in ((15 if max(sc) < 25 else 25,) if sc else (15, 25) if len(s["near_us"]) > 1 or k == 4 else (25,)):
+            o = decode(q, last, closed, w, score=sc)
             if o:
                 break
         if not o and closed:
-            closed = False; o = decode(q, 25, closed)
-            print(f"set {k+1}: no legal final score fits, probably a part of the set is not in the video; the score is counted from the first rally seen")
+            closed = False; o = decode(q, 25, closed, score=sc)
+            print(f"set {k+1}: no legal final score fits, probably a part of the set is not in the video" + ("" if sc else "; the score is counted from the first rally seen"))
         if not o:
             print(f"set {k+1}: no serves found"); continue
-        v, f, ch = o[0]; alt = [x[1] for x in o[1:3]]
+        v, f, ch = o[0]; alt = [tuple(map(int, x[1])) for x in o[1:3]]
         margin = round(v - o[1][0], 1) if len(o) > 1 else 9
         summary.append(dict(set=k + 1, us=f[0], them=f[1], closed=closed, margin=margin, other=str(alt)))
-        print(f"set {k+1}: {f[0]}:{f[1]} (us:them)" + ("" if closed else ", counted from the start of the video") + f"; next best {alt}, margin {margin}")
-        u = t = 0
+        print(f"set {k+1}: {f[0]}:{f[1]} (us:them)" + ("" if closed else ", counted from the start of the video") + (f"; official {sc[0]}:{sc[1]}" if sc else f"; next best {alt}, margin {margin}"))
+        u, t = (sc[0] - f[0], sc[1] - f[1]) if sc else (0, 0)                    # the official score also tells the points before the video starts
         for n, j in enumerate(ch):
             c = q[j]; nxt = q[ch[n + 1]] if n + 1 < len(ch) else None
-            won = nxt["us"] if nxt else (f[0] > f[1] if closed else None)
+            won = nxt["us"] if nxt else sc[0] > sc[1] if sc else f[0] > f[1] if closed else None
             rows.append(dict(set=k + 1, rally=n + 1, t=c["t1"], next_t=nxt["t1"] if nxt else c["t1"] + 25, server="us" if c["us"] else "them",
                              side=c["side"], near="us" if c["near_us"] else "them", us=u, them=t,
                              won="" if won is None else "us" if won else "them", p=round(1 / (1 + np.exp(-c["w"])), 2)))

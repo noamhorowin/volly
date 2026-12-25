@@ -28,16 +28,45 @@ written while looking at it, so these numbers are optimistic. The honest test is
 
 | what | result |
 |---|---|
-| rallies: hand-checked serves found, right side serving | 205 of 210 (7 extra); winner of all five sets right, exact scores within a point or two |
+| rallies: hand-checked serves found, right side serving | 205 of 210 (10 extra) |
+| score of the five sets, against the official one (iva.org.il) | 18:25 25:22 23:25 25:23 13:15; official 17:25 25:22 23:25 25:21 13:15 |
 | serving order, middle blockers, setter | learned from the video, all right; the substitutes at the end of set 1 only partly |
-| player 5, all his actions (98 checked) | 88 found with the right kind (90%); 88 of 98 reported are right (90%) |
+| player 5, all his actions (98 checked) | 87 found with the right kind (89%); 87 of 97 reported are right (90%) |
 | … attacks / blocks / serves / decoys | 12 of 13 / 56 of 63 / 13 of 13 / 7 of 9 |
 | … result of the action | right for 50 of 56 blocks and all 12 attacks |
-| the other players, random sample of 57 moments (`eval/sample_others.json`) | 42 of 51 real actions with the right player and kind (82%) |
+| the other players, random sample of 57 moments (`eval/sample_others.json`) | 43 of 51 real actions with the right player and kind (84%) |
 
 The sample of the other players was drawn from an earlier version (41 of its 57 reports were right) and its mistakes were then used to
 fix the rules, so 82% is not a held-out number either. What the program is unsure about is marked (`sure = 0`, yellow in the report).
 On the way it found eight blocks of player 5 that the hand list had missed; they were confirmed by eye and added to it.
+
+### What to expect in a match it has not seen
+
+`python tools/serve_train.py --check` reads every set with a model that never saw that set, as it was filmed and as cameras that do not exist
+would have filmed it (random places behind the near half, players hidden behind others, detector noise, calibration by hand a few pixels off).
+
+| serves of all five sets (210) | right | wrong | point winner right |
+|---|---|---|---|
+| as filmed | 199 | 11 | 194 |
+| four simulated cameras | 193–198 | 9–12 | 183–191 |
+| simulated camera, poor detector | 181 | 16 | 166 |
+| as filmed, official set scores given | 202 | 9 | 198 |
+| four simulated cameras, official set scores given | 196–202 | 9–12 | 186–199 |
+
+The version before this test existed read the filmed match just as well and fell to 153 right serves and 115 right winners in a simulated
+camera. **A good number on the match you tuned on says nothing about the next hall.** Two causes: positions were compared in pixels of one
+picture, and the far corners of the reference calibration were up to 1.8 m off, which the tuning had quietly absorbed.
+
+The whole chain with serves read that way (action model, shirt numbers and rules still know the match):
+
+| | player 5 found | player 5 reported right | other players |
+|---|---|---|---|
+| before | 80 of 98 | 80 of 95 | 37 of 51 |
+| now | 86 of 98 (88%) | 86 of 100 (86%) | 40 of 51 (78%) |
+| now, official set scores given | 86 of 98 (88%) | 86 of 98 (88%) | 40 of 51 (78%) |
+
+Those are the numbers to expect at best from a new match filmed about as well as this one. Another hall can still bring something
+that no simulation contains, so every run with `--game` prints the program's own score next to the official one.
 
 **One set, from nothing.** Set 5 alone, cut from the 1080p video, no 4K, through `analyze_match.bat`: score 13:15 right, serving order and
 middles right, 11 of the 12 hand-checked actions of player 5 with the right kind, one block invented. 22 minutes for 19 minutes of video.
@@ -53,6 +82,8 @@ own attacks are the weakest class; the first serve of a set can be counted twice
 | `eval/cv_select.py` | model selection by GroupKFold cross-validation (no test leakage) |
 | `eval/eval_ball_quick.py` | ball tracker against labelled ball positions |
 | `tools/auto_eval.py` | the automatic statistics against hand-checked lists of a match |
+| `tools/serve_train.py --check` | the serve reader on sets it has not learned from, as filmed and from simulated cameras |
+| `tools/view_test.py` | a finished match moved into another camera's picture: do the statistics stay the same? |
 
 ## Adding a test
 1. Put labels for a match that is **not** in any training set in `eval/` in the same format as the existing

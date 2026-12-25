@@ -148,3 +148,16 @@ Goal: everything that had been done by hand for player 5, without a person. What
 - An event with one hesitant frame on the far side is usually a celebration.
 - The hand list was not perfect: eight real blocks were found by the program first.
 
+
+### 2026-12-25, will it be right on another video?
+Prepared for Ramat Aviv – Hapoel Bnei Shimon (22/12/2026: another hall, camera at an angle, dark blue opponents) before that video was available.
+
+- **Draw what you calibrated.** The first page that drew the court over the picture showed at once that the far corners of the *reference* match
+  were up to 1.8 m off. Every rule had been tuned on top of the mistake, so nothing had looked wrong.
+- **Test the change you expect, not the data you have.** Moving everybody by 0.3 m, or hiding a tenth of the players, took the serve reader from
+  189 right point winners to between 68 and 131. Measured in metres, without people who never move, and trained on simulated cameras: 183 to 194.
+- **Leave the set out.** Reading a set after learning from it gave 3 exact set scores of 4; reading it without gave 2. The second number is the real one.
+- **Ask for a second opinion.** The association publishes the set scores. The program counts first, then compares, then uses them.
+- **One clue is not enough.** The setter was found by who jumps before a team mate hits: 13 against 11. With who hits little and who hits on which side
+  the answer no longer depends on the camera.
+- Not solved: white or black shirts; a camera beside the net; a hall in which players hide each other most of the time.

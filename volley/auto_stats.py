@@ -149,8 +149,9 @@ def jumped(a, far):
     return a is not None and a["hi"] < TAPE_Y + (24 if far else 20) and a["rise"] > .1 and a["sh"] < TAPE_Y + 48
 
 
-def load(folders):
-    """event files; the closer second look (<id>c.pkl) is merged into its event as extra frames."""
+def load(folders, view=None):
+    """event files; the closer second look (<id>c.pkl) is merged into its event as extra frames. view: a match filmed from
+    another place; court metres come from its own picture, everything at the net is moved into the reference picture."""
     out = []
     for folder in folders.split(","):
         F = {os.path.basename(f)[:-4]: pickle.load(open(f, "rb")) for f in glob.glob(os.path.join(folder, "*.pkl"))}
@@ -167,6 +168,14 @@ def load(folders):
                 lo, hi = c["times"][0] - .01, c["times"][-1] + .01                      # inside the jump only the closer frames
                 d["people"] = [p for p in d["people"] if not lo <= p["t"] <= hi] + c["people"]
                 d["balls"] = [q for q in d["balls"] if not lo <= q[1] <= hi] + c["balls"]
+            if view is not None and view.custom:
+                for p, m in zip(d["people"], view.uv([p["box"] for p in d["people"]])):
+                    p["uv"] = tuple(m)
+                    if d["event"]["kind"] == "action":
+                        p["kp"] = p["kp"].astype(float); p["kp"][:, :2] = view.at_net(p["kp"][:, :2]); p["box"] = view.box_at_net(p["box"])
+                if d["event"]["kind"] == "action":
+                    e = d["event"]; e["box"] = list(view.box_at_net(e["box"])); e["cx"] = (e["box"][0] + e["box"][2]) / 2
+                    d["balls"] = [(*q[:3], *view.box_at_net(q[3:7])) for q in d["balls"]]
             out.append(d)
     return out
 
@@ -211,7 +220,7 @@ def seen_at_serve(serves, events, roster, H):
             q, b = pooled_number(tr, roster); n = roster[int(q.argmax())]
             if b < .5 or q.max() < .8:
                 continue
-            uv = np.array([court_uv(H, p["box"]) for p in tr]); v = uv[:, 1] if not far else 18 - uv[:, 1]        # metres from the other end line: 9 = net, 18 = own end line
+            uv = np.array([p.get("uv") or court_uv(H, p["box"]) for p in tr]); v = uv[:, 1] if not far else 18 - uv[:, 1]        # metres from the other end line: 9 = net, 18 = own end line
             v0 = np.median(v[:max(2, len(v) // 2)]); w = min(1., b) * min(1., len(tr) / 4)
             if v.max() > 17.8 and -1.5 < np.median(uv[:, 0]) < 10.5:
                 ll = [.8] + [.06] * 5
@@ -273,7 +282,7 @@ def rally_of(serves, t):
 def on_floor(tr, H, near):
     """False for our substitutes and coaches: they stand in the same shirts behind the side line or the end line. Only our
     own half counts, with a metre of tolerance. True when the feet are never visible."""
-    uv = [court_uv(H, p["box"]) for p in tr if (p["kp"][[15, 16], 2] > .4).any() and p["box"][3] > p["kp"][[15, 16], 1].max() - 5]
+    uv = [p.get("uv") or court_uv(H, p["box"]) for p in tr if (p["kp"][[15, 16], 2] > .4).any() and p["box"][3] > p["kp"][[15, 16], 1].max() - 5]
     if not uv:
         return True
     u, v = np.median(uv, 0); return -1 < u < 10 and (8 < v < 21 if near else -3 < v < 10)
@@ -537,6 +546,19 @@ SETTER_HITS, BACK_HIT = .1, .3                  # when we attack: how often the 
 SURE = -.7                                     # a jump counts for a player when it is more likely his than not (log .5)
 
 
+def find_setter(helped, hits, middles):
+    """place of the setter in the order, from three clues that hold in every 5-1 team: he is in the air just before a team mate hits
+    (helped: how often, per place), he rarely hits himself, and the man opposite him hits on the right while the other two hit on
+    the left. hits: {(place, "left" / "middle" / "right"): number of attacks}. None when the clues are too few to tell."""
+    HIT = dict(setter=dict(left=.012, middle=.018, right=.03), opposite=dict(left=.057, middle=.076, right=.25), outside=dict(left=.224, middle=.034, right=.022)); v = {}
+    for s in range(6):
+        if s in middles or (s + 3) % 6 in middles:
+            continue
+        role = lambda p: "setter" if p == s else "opposite" if p == (s + 3) % 6 else "outside"
+        v[s] = sum(n * np.log(HIT[role(p)][side]) for (p, side), n in hits.items() if p not in middles) + sum(helped[p] * np.log(.4 if p == s else .2) for p in range(6) if p not in middles)
+    o = sorted(v, key=v.get, reverse=True); return o[0] if o and (len(o) == 1 or v[o[0]] - v[o[1]] > 3) else None
+
+
 def analyse(events, serves, idx, sightings, middles, H, subs=None, setter=None):
     """-> (DataFrame with every attack, decoy, block and serve of our players, place of the setter)."""
     rot = rotations(serves, sightings, idx); cur, last, cs = [], None, None
@@ -611,12 +633,16 @@ def analyse(events, serves, idx, sightings, middles, H, subs=None, setter=None):
         """another of our hitters is in the air somewhere else right after this jump."""
         sign = -1 if q["far"] else 1                                     # far side: their block tells where our next hitter is
         return any(.3 <= e["t0"] - q["t"] + .15 <= 1.45 and abs(e["cx"] - q["x"]) > 90 and sign * (e["spike"] - e["block"]) > 0 and e["far"] == q["far"] for e in T)
-    # the setter: not a middle, and the one who most often jumps just before a team mate hits. His jump sets are not attacks
-    for q in keep:
-        helped[idx[q["number"]]] += q["kind"] == "attack" and followed(q)
-    helped[list(middles)] = -1; found = int(helped.argmax()) if helped.max() >= 4 else None
-    if setter is None and found is not None:
-        return analyse(events, serves, idx, sightings, middles, H, subs, found)                 # once more, now that the setter is known
+    if setter is None:
+        hits = {}
+        for q in keep:
+            if q["kind"] == "attack" and followed(q):
+                helped[idx[q["number"]]] += 1
+            elif q["kind"] == "attack":
+                p = idx[q["number"]], side_of(q["x"], not q["far"]); hits[p] = hits.get(p, 0) + 1
+        found = find_setter(helped, hits, middles)
+        if found is not None:
+            return analyse(events, serves, idx, sightings, middles, H, subs, found)             # once more, now that the setter is known: his jump sets are not attacks
     # a middle in the air just before somebody else hits was the decoy; wing hitters do not jump without a ball
     for q in keep:
         if q["kind"] == "attack" and idx[q["number"]] in (*middles, setter) and followed(q):
@@ -688,8 +714,9 @@ def table(A, by="set", name="מערכה"):
     return pd.DataFrame([[s, *counts(q)] for s, q in [*A.groupby(by), ("הכל", A)]], columns=[name, *COLS])
 
 
-def html(A, serves, player, clips, order, notes):
-    """Hebrew report: score of every set, a table, and the list of actions with a clip for each. player None = the whole team."""
+def html(A, serves, player, clips, order, notes, check=None):
+    """Hebrew report: score of every set, a table, and the list of actions with a clip for each. player None = the whole team.
+    check: official score and the program's own count (auto.py --game), so that the reader sees how far to trust the rest."""
     P = A if player is None else A[A.number == player]; sets = {}; title = "כל השחקנים" if player is None else f"שחקן {player}"
     for r in serves:
         sets[r["set"]] = (int(r["us"]) + (r["won"] == "us"), int(r["them"]) + (r["won"] == "them"))
@@ -703,6 +730,12 @@ def html(A, serves, player, clips, order, notes):
 
     def who(n):
         return f"שחקן {n}" if n else "שחקן לא מזוהה"
+    line = lambda S: " · ".join(f"{i + 1}: <bdi>{a}:{b}</bdi>" for i, (a, b) in enumerate(S)); head, tail = "תוצאות המערכות כפי שהתוכנה ספרה (אנחנו:הם)", ""
+    if check and check["official"]:
+        if len(check["official"]) != len(check["alone"]):
+            tail = f"<br>באתר האיגוד: {line(check['official'])}. מספר המערכות שונה, ולכן צריך לבדוק את הדוח הזה בזהירות."
+        else:
+            head = "תוצאות המערכות לפי אתר האיגוד (אנחנו:הם)"; tail = "<br>מהסרטון בלבד, בלי לראות את התוצאה הרשמית, התוכנה ספרה " + ("בדיוק אותו דבר." if check["official"] == check["alone"] else f"{line(check['alone'])}. הראליים תוקנו לפי התוצאה הרשמית.")
     if player is None:
         body = f'<div class="w">{table(P, "number", "שחקן").to_html(index=False, border=0)}</div>' + "".join(f'<details><summary>{who(n)}</summary><div class="w">{table(q).to_html(index=False, border=0)}</div>{rows(q)}</details>' for n, q in P.groupby("number"))
     else:
@@ -711,22 +744,40 @@ def html(A, serves, player, clips, order, notes):
 <style>body{{font:16px/1.5 system-ui,Arial;margin:24px auto;max-width:1100px;padding:0 16px;color:#1b1f24;background:#fff}}table{{border-collapse:collapse;width:100%;margin:12px 0 28px}}
 th,td{{padding:6px 8px;border-bottom:1px solid #dde;text-align:right;vertical-align:top}}th{{background:#eef2f8}}td{{font-variant-numeric:tabular-nums}}.w{{overflow-x:auto}}small{{color:#556}}.u td{{background:#fff6dd}}
 summary{{cursor:pointer;font-weight:600;padding:10px 0;border-top:1px solid #dde}}</style>
-<h1>{title}</h1><p>תוצאות המערכות כפי שהתוכנה ספרה (אנחנו:הם): {" · ".join(f"{s}: <bdi>{a}:{b}</bdi>" for s, (a, b) in sets.items())}</p>
+<h1>{title}</h1><p>{head}: {" · ".join(f"{s}: <bdi>{a}:{b}</bdi>" for s, (a, b) in sets.items())}{tail}</p>
 <p><small>סדר ההגשה שהתוכנה למדה: <bdi dir="ltr">{order}</bdi>. {notes} שורות צהובות: התוכנה לא בטוחה, כדאי לבדוק בסרטון. קבלות, חפירות ומסירות לא נספרות.</small></p>{body}</html>"""
+
+
+def discover_roster(events, least=5):
+    """our shirt numbers, read from the match: a number counts when it is clear over several frames in enough events."""
+    n = {}
+    for d in events:
+        for tr in tracks(d["people"]):
+            if np.median([p["col"][0] for p in tr]) < .22:
+                continue
+            Q = [np.asarray(p["num"], float) for p in tr if p["num"] is not None and p["num"][0] < .3]
+            if len(Q) >= 3:
+                m = np.mean(Q, 0); k = int(m[1:].argmax()) + 1
+                if m[k] > .75:
+                    n.setdefault(k, set()).add(id(d))
+    return {k: len(v) for k, v in sorted(n.items()) if len(v) >= max(least, .01 * len(events))}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--who", default="data/who", help="folder(s) written by auto_who.py, comma separated"); ap.add_argument("--serves", default="data/serves_auto.csv")
-    ap.add_argument("--player", type=int, default=5); ap.add_argument("--roster", default=",".join(map(str, ROSTER)), help="our shirt numbers")
+    ap.add_argument("--player", type=int, default=5); ap.add_argument("--roster", default=",".join(map(str, ROSTER)), help="our shirt numbers; auto = the ones read in the match")
     ap.add_argument("--order", default="", help="optional: the serving order, e.g. 10,7/3,8/34,5,16/13,11/28; learned from the video when left out")
     ap.add_argument("--middles", default="", help="optional: places of the two middle blockers in --order (0-5), e.g. 0,3")
     ap.add_argument("--calib", default="calib.json"); ap.add_argument("--out", default="data/stats_auto.csv")
     ap.add_argument("--clips", default="", help="video to cut a short clip of every action of --player from"); a = ap.parse_args()
-    ROSTER[:] = [int(n) for n in a.roster.split(",")]; from auto_serves import court_matrix; import vstats as V
+    from view import View; import vstats as V
     global TAPE_Y, MIDDLE_X
-    calib = json.load(open(a.calib)); TAPE_Y = calib.get("net_tape_y", TAPE_Y); MIDDLE_X = calib.get("net_middle_x", MIDDLE_X); events = load(a.who); serves = list(csv.DictReader(open(a.serves))); learned = learn_looks(events); print("looks learned from readable numbers:", learned)
-    H = court_matrix(calib); seen, front = seen_at_serve(serves, events, ROSTER, H); idx, mid, info, sight = learn_order(serves, seen, front); mid = middle_places(events, idx, mid); weak, subs = [], {}
+    calib = json.load(open(a.calib)); TAPE_Y = calib.get("net_tape_y", TAPE_Y); MIDDLE_X = calib.get("net_middle_x", MIDDLE_X); events = load(a.who, View(calib)); serves = list(csv.DictReader(open(a.serves)))
+    if a.roster == "auto":
+        found = discover_roster(events); print("shirt numbers read in the match (events):", found)
+    ROSTER[:] = list(found) if a.roster == "auto" else [int(n) for n in a.roster.split(",")]; learned = learn_looks(events); print("looks learned from readable numbers:", learned)
+    H = View(calib).court; seen, front = seen_at_serve(serves, events, ROSTER, H); idx, mid, info, sight = learn_order(serves, seen, front); mid = middle_places(events, idx, mid); weak, subs = [], {}
     if a.order:
         idx = order_index(a.order); mid = tuple(int(x) for x in a.middles.split(",")) if a.middles else (0, 3)
     else:
@@ -745,9 +796,9 @@ def main():
         folder = base + "_clips"; os.makedirs(folder, exist_ok=True)
         for i, r in P.reset_index(drop=True).iterrows():
             subprocess.run([V.ffmpeg_exe(), "-v", "error", "-y", "-ss", str(max(0, r.t - 3)), "-i", a.clips, "-t", "6", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-an", os.path.join(folder, f"{i:03d}.mp4")])
-    notes = f"לא נראו מספיק כדי לשבץ: {', '.join(map(str, weak))}." if weak else ""
-    team = os.path.splitext(a.out)[0] + ".html"; open(base + ".html", "w", encoding="utf-8").write(html(A, serves, a.player, os.path.basename(folder), order, notes))
-    open(team, "w", encoding="utf-8").write(html(A, serves, None, "", order, notes)); print("written:", a.out, team, base + ".html", folder)
+    notes = f"לא נראו מספיק כדי לשבץ: {', '.join(map(str, weak))}." if weak else ""; f = os.path.join(os.path.dirname(a.serves), "score_check.json"); check = json.load(open(f)) if os.path.exists(f) else None
+    team = os.path.splitext(a.out)[0] + ".html"; open(base + ".html", "w", encoding="utf-8").write(html(A, serves, a.player, os.path.basename(folder), order, notes, check))
+    open(team, "w", encoding="utf-8").write(html(A, serves, None, "", order, notes, check)); print("written:", a.out, team, base + ".html", folder)
 
 
 if __name__ == "__main__":

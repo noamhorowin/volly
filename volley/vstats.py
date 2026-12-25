@@ -4,7 +4,7 @@ vstats - per-player volleyball stats from a single match video.
 
 Pipeline (each stage writes a file, so stages can be re-run separately):
   1. download   : YouTube -> match.mp4                         (yt-dlp)
-  2. calibrate  : click net, end lines, our side once           -> calib.json
+  2. calibrate  : click court lines and net once per match      -> calib.json
   3. track      : people + pose + ball, per frame              -> tracks.csv, ball.csv
                   (YOLO11-pose + ByteTrack, YOLO11 ball)
   4. identify   : which tracks are the chosen player           -> player_tracks.csv
@@ -128,43 +128,8 @@ def cmd_download(a):
 # 2. calibrate (interactive, once per video)
 # --------------------------------------------------------------------------
 def cmd_calibrate(a):
-    import cv2
-    cap = cv2.VideoCapture(a.video)
-    cap.set(cv2.CAP_PROP_POS_MSEC, a.at * 1000)
-    ok, frame = cap.read()
-    if not ok:
-        sys.exit("cannot read video")
-    pts = []
-    names = ["net LEFT top", "net RIGHT top", "net LEFT bottom (floor)",
-             "a point on OUR (Ramat Aviv) side of the court, first set",
-             "NEAR end line (any point on it)", "FAR end line (any point on it)",
-             "court corner NEAR-LEFT", "court corner NEAR-RIGHT", "court corner FAR-RIGHT", "court corner FAR-LEFT"]
-    win = "calibrate - click: " + names[0]
-    def on(ev, x, y, *_):
-        if ev == cv2.EVENT_LBUTTONDOWN and len(pts) < len(names):
-            pts.append((x, y)); cv2.circle(frame, (x, y), 6, (0, 0, 255), -1)
-            print("got", names[len(pts) - 1], (x, y))
-            if len(pts) < len(names):
-                print("now click:", names[len(pts)])
-    cv2.namedWindow(win, cv2.WINDOW_NORMAL); cv2.setMouseCallback(win, on)
-    print("click:", names[0], "(q when done)")
-    while True:
-        cv2.imshow(win, frame); k = cv2.waitKey(30) & 0xFF
-        if k == ord("q") or len(pts) == len(names):
-            break
-    cv2.destroyAllWindows()
-    calib = {"net_top": [pts[0], pts[1]], "net_floor_left": pts[2],
-             "our_side_point": pts[3] if len(pts) > 3 else None,
-             "near_baseline_y": pts[4][1] if len(pts) > 4 else frame.shape[0] * 0.95,
-             "far_baseline_y": pts[5][1] if len(pts) > 5 else frame.shape[0] * 0.40,
-             "court_corners": pts[6:10] if len(pts) >= 10 else None,
-             # far-side zoom window: from above the net tape to a bit past the far end line
-             "far_roi": [max(0, min(p[0] for p in pts[:2]) - 150), max(0, pts[5][1] - 250) if len(pts) > 5 else 0,
-                         abs(pts[1][0] - pts[0][0]) + 300, (pts[2][1] - (pts[5][1] - 250)) if len(pts) > 5 else 400]
-                        if len(pts) > 2 else None,
-             "frame_size": [frame.shape[1], frame.shape[0]]}
-    json.dump(calib, open(a.out, "w"), indent=1)
-    print("saved", a.out)
+    """a page in the browser on which the court is clicked (works without OpenCV's windows, which the headless package lacks)."""
+    import calibrate; calibrate.calibrate(a.video, a.out, a.at)
 
 def net_side(calib, x, y):
     """signed side of the net line in image (camera usually at end line or side)."""

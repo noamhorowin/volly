@@ -14,6 +14,12 @@ and the rest of the pipeline keeps working. Times `t` are in seconds from the st
 | `court_corners` | 4 × `[x,y]` | near-left, near-right, far-right, far-left floor corners (homography to 9 × 18 m) |
 | `far_roi` | `[x,y,w,h]` or `null` | far-court crop for the second tracking pass; `null` skips that pass |
 | `frame_size` | `[w,h]` | frame size the points were clicked on |
+| `net_quad` | 4 × `[x,y]` | the net at the antennas: top left, top right, bottom right, bottom left. Present = the camera stands somewhere else than in the reference match and `view.py` converts everything |
+| `ours_hsv` | `[h,h,s,v]` | our shirt: hue from, hue to, least saturation, least brightness (OpenCV units) |
+| `bench` | `left` / `right` | side of the picture on which the benches are |
+| `action_region` | `[x1,y1,x2,y2]` | optional: where the action model looks; worked out from the court when missing |
+
+All points are pixels of a 1920 × 1080 picture.
 
 ## Player profile (`--profile profile.json`, optional)
 ```json
@@ -94,5 +100,8 @@ tool, one-hand, timing), receptions, digs, sets. Plus the score of each set.
 - `stats_auto.csv` — `rally, t, number, kind` (`attack`, `decoy`, `block`, `serve`), `result` (`us`/`them` = the rally ended there and who
   won it, `play` = the rally went on, `in`, `error?`, `ace?`), `where` along the net, `with` (block partners), `set, score_us, score_them`,
   `score` (evidence for the player's identity; below 0 = weak).
-- `eval/serve_frames.csv`, `eval/serve_cands.csv` — hand-checked examples the serve reader is trained on. `eval/serves_gt.json`,
-  `eval/gt_player5_*.json` — hand-checked lists the results are measured against.
+- `score_check.json` — with `--game`: `official` and `alone`, the set scores `[us, them]` of the association and of the program before it saw them.
+- `log.txt` — everything the run printed.
+- `eval/serve_train.npz` — what the serve reader learns from, made by `tools/serve_train.py`: `frames` (measurements of `auto_serves.FEATS` every half
+  second) with `frame_y` (`n`/`f` = near/far side in serving formation, `x` = neither), `cands` with `cand_y` (1 = a real serve), and the set of each row.
+- `eval/serves_gt.json`, `eval/rallies_gt.csv`, `eval/gt_player5_*.json` — hand-checked lists the results are measured against.

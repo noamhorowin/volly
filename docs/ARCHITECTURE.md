@@ -19,10 +19,12 @@ video ─► track ─► tracks.csv ─► identify ─► player_tracks.csv �
 
 ## Stages
 
-### 1. Calibration (`calibrate`, manual, once per video)
-Ten clicked points. The four court corners give a **homography** (`cv2.getPerspectiveTransform`)
+### 1. Calibration (`calibrate.py`, manual, once per camera position)
+A page in the browser asks for the crossings of the court lines. A least-squares fit gives a **homography**
 from image pixels to court metres: x runs across 0–9 and y along 0–18, with the net at y = 9. Every later
-"where on the court" answer goes through `to_court()`. The net line gives `dist_to_net()` in pixels.
+"where on the court" answer goes through it (`to_court()`, `View.uv()`). The page draws the fitted court over the picture, because a wrong
+calibration is silent: the far corners of our own reference match were up to 1.8 m off for a week and nothing complained.
+The net line gives `dist_to_net()` in pixels.
 `far_roi` is the rectangle around the far half that gets a second, zoomed tracking pass.
 
 ### 2. Tracking (`track`)
@@ -98,12 +100,18 @@ video ─► auto_people.py ─► people2fps.csv ─► auto_serves.py ─► s
                                                                       └─► stats_auto.csv · stats_auto_<player>.html
 ```
 
-1. **People (`auto_people.py`)** — a person detector on the whole match, twice a second: box, shirt colour, position in court metres.
-2. **Serves and score (`auto_serves.py`)** — a serve looks the same everywhere: one player behind an end line, six players
-   standing still in the other half. A small classifier scores every half second for "we serve" / "they serve". Dynamic
+0. **Any camera (`calibrate.py`, `view.py`)** — the rules at the net were written for one camera behind the end line. For another camera two
+   maps bring everything there: the *floor* map (court lines → metres) for where people stand, and the *net* map (the net's own four corners)
+   for hands, shoulders and tape. `tools/view_test.py` moves a finished match into another camera and checks that the statistics stay the same.
+1. **People (`auto_people.py`)** — a person detector on the whole match, twice a second: box and shirt colour.
+2. **Serves and score (`auto_serves.py`)** — a serve looks the same everywhere: one player behind an end line, nobody else deep on that side,
+   the other side spread out to receive. Everything is measured in court metres; people who stand on one spot for minutes (line judges, substitutes,
+   ball boys) are left out. A small classifier scores every half second for "near side serves" / "far side serves". It has learned from one match,
+   but not only as that match was filmed: `tools/serve_train.py` films it again from random simulated cameras, with hidden players and a slightly
+   wrong calibration. Without that, moving everybody by 0.3 m was enough to lose a third of the serves. Dynamic
    programming then picks the list of serves that is *also a legal volleyball match*: whoever won the last rally serves,
    sets end at 25 (15) with a lead of two, teams change ends between sets. A serve that was missed or invented makes the score
-   illegal, and that is how it gets repaired.
+   illegal, and that is how it gets repaired. With `--game` the official set scores (`official.py`) check the result and then tighten the rule.
 3. **Actions (`tools/action_scan.py`)** — an action model on the near half. It sees only the near side reliably, so when our team is
    far away it sees the *opponent*: their attack means our block, and their block means our attack.
 4. **Who (`auto_who.py`, `numbers_net.py`)** — around every action a window is cut from the 4K video: skeletons, ball, and the shirt
@@ -113,6 +121,8 @@ video ─► auto_people.py ─► people2fps.csv ─► auto_serves.py ─► s
    - *Serving order*: learned from the numbers seen at our serves. The order moves by one place each time we win the serve back;
      all offsets between the sets are tried and the one that explains the sightings best wins. The two opposite
      places that are mostly seen in the front row are the middle blockers.
+   - *Setter*: the place in the order that jumps just before a team mate hits, hits little himself, and whose opposite man hits on the right
+     while the other two hit on the left. Three clues together, because any single one was close to a coin flip in another camera.
    - *Who jumped*: only the three front-row players may block or attack at the net, so they compete for the jumps; numbers decide,
      and what the shirts don't show is settled by elimination and by the place along the net.
    - *Attack or block*, *decoy*, *result*: short rules, each written next to the code.

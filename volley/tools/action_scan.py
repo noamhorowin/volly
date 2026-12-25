@@ -42,15 +42,17 @@ def frames(ff, video, t0, dur, fps, crop, w, h):
 
 
 def scan(a):
+    import cv2
     import logging
     from ultralytics import YOLO
     logging.getLogger("ultralytics").setLevel(logging.ERROR)          # one deprecation warning per frame would fill the log
-    calib = json.load(open(a.calib)); prof = V.load_profile(None); ff = V.ffmpeg_exe()
+    from view import View
+    calib = json.load(open(a.calib)); prof = V.load_profile(None); ff = V.ffmpeg_exe(); view = View(calib)
     # region: 1080p px. The detector works best when a player is ~90-130 px tall at the model input:
     # near side = whole court of the 1080p video at 2/3 (same scale as a full frame at imgsz 1280);
     # far side = net band of the 4K video enlarged.
     if a.view == "near":
-        X1, Y1, X2, Y2, s, video, w = 192, 200, 1728, 1088, 1.0, a.video, 1024
+        X1, Y1, X2, Y2 = view.region; s, video, w = 1.0, a.video, 1024
     else:
         X1, Y1, X2, Y2 = Z.band_from_calib(calib, pad_down=a.pad_down); s, video, w = a.hi_scale, a.video_hi, a.width
     cw, ch = int((X2 - X1) * s) // 2 * 2, int((Y2 - Y1) * s) // 2 * 2
@@ -77,7 +79,7 @@ def scan(a):
             for b, c, k in zip(r.boxes.xyxy.cpu().numpy(), r.boxes.conf.cpu().numpy(), r.boxes.cls.int().cpu().numpy()):
                 bw, bh = b[2] - b[0], b[3] - b[1]
                 tc = V.crop(img, b[0] + .2 * bw, b[1] + .25 * bh, b[2] - .2 * bw, b[1] + .6 * bh)
-                blue = V.hsv_frac(tc, *prof["shirt_hsv"])
+                blue = V.hsv_frac(tc, *prof["shirt_hsv"]) if not view.custom else view.shirt(cv2.cvtColor(tc, cv2.COLOR_BGR2HSV)) if tc is not None and tc.size else 0.
                 rows.append([i, f"{t:.2f}", m.names[int(k)], f"{c:.2f}", "us" if blue > .25 else "them", f"{blue:.2f}",
                              *[f"{v:.0f}" for v in (b[0] / sx + X1, b[1] / sy + Y1, b[2] / sx + X1, b[3] / sy + Y1)]])
         wr.writerows(rows); f.flush(); open(log, "a").write(f"{i}\n")
