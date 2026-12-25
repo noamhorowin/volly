@@ -163,4 +163,6 @@ Prepared for Ramat Aviv – Hapoel Bnei Shimon (22/12/2026: another hall, camera
 - **The hand list is not sacred.** The official score showed two serves missing in it; the program had them, and was counted wrong for it.
 - **Fill the team, not the player.** Player 10 was placed by a margin of 0.8; with other serve lists his place stayed empty and he vanished for three
   sets. Six places must belong to six players, so they are now assigned together.
+- Next: the referee's whistle. It sounds before every serve in every hall, whatever the camera sees; `tools/whistle.py` finds it in artificial noise
+  and waits for the sound of a real match (`auto.py --url` now downloads it).
 - Not solved: white or black shirts; a camera beside the net; a hall in which players hide each other most of the time.
