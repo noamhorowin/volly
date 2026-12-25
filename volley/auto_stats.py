@@ -234,12 +234,24 @@ def seen_at_serve(serves, events, roster, H):
     return out, {n: float(np.mean(f)) for n, f in front.items() if len(f) >= 5}
 
 
+def fill_places(S, cnt):
+    """every place of the order belongs to somebody: of all ways to give the six places to six different players the likeliest one,
+    where a player who is hardly ever seen is an unlikely regular and a place may stay empty when nobody fits at all. The others share
+    the place that suits them best. S: {number: log-likelihood per place}, cnt: {number: how often seen} -> {number: place}"""
+    from scipy.optimize import linear_sum_assignment
+    N = [n for n in S if cnt[n] >= 2]; own = {n: int(S[n].argmax()) for n in N}
+    if len(N) < 6:
+        return own
+    usual = np.median(sorted((cnt[n] for n in N), reverse=True)[:6]); cost = np.array([S[n].max() - S[n] + 2 * max(0., np.log(usual / cnt[n])) for n in N]); i, j = linear_sum_assignment(np.r_[cost, np.full((6, 6), 6.)])
+    return {**own, **{N[a]: int(b) for a, b in zip(i, j) if a < len(N)}}
+
+
 def learn_order(serves, seen, front, rounds=4):
     """the serving order of our team from the video alone: {number: place 0..5}; players who share a place replaced each
     other. Each time we win the serve back the order moves by one; every set may start at another place. All offsets
     between the sets are tried, then the places are refined with the decoded rotations. The libero never serves and
     never plays in the front row, so he is left out.
-    -> ({number: place}, places of the middle blockers, {number: (sightings, margin over the next best place)},
+    -> ({number: place}, log-likelihood of each pair of opposite places to be the middle blockers, {number: (sightings, margin over the next best place)},
     {number: log-likelihood per place})"""
     from itertools import product
     sets = sorted({r["set"] for r in serves}); step = {}; c = {}; prev = None
@@ -258,20 +270,23 @@ def learn_order(serves, seen, front, rounds=4):
         S = sum(np.roll(T[k], x, axis=1) for k, x in enumerate((0, *o))); v = S.max(1).sum()
         if best is None or v > best[0]:
             best = (v, S)
-    idx = {n: int(best[1][j].argmax()) for j, n in enumerate(N) if cnt[n] >= 2}
+    idx = fill_places({n: best[1][j] for j, n in enumerate(N)}, cnt)
     for _ in range(rounds):
         rot = rotations(serves, seen, idx); S = {n: np.zeros(6) for n in N}
         for i, n, w, ll in seen:
             if n in S:
                 S[n] += [w * ll[(p - rot[i]) % 6] for p in range(6)]
-        new = {n: int(S[n].argmax()) for n in N if cnt[n] >= 2}
+        new = fill_places(S, cnt)
         if new == idx:
             break
         idx = new
-    # the middle blockers: the two opposite places that the libero replaces in the back row, so mostly seen in front
-    share = [np.mean([front[n] for n in idx if idx[n] % 3 == k and n in front and cnt[n] >= 8] or [0]) for k in range(3)]; k = int(np.argmax(share))
+    # the middle blockers: the two opposite places that the libero replaces in the back row, so mostly seen in front (85% against 55%)
+    row = np.zeros(3)
+    for n in idx:
+        if n in front:
+            row[idx[n] % 3] += min(cnt[n], 15) * (front[n] * np.log(.85 / .55) + (1 - front[n]) * np.log(.15 / .45))
     info = {n: (round(cnt[n], 1), round(float(np.sort(S[n])[-1] - np.sort(S[n])[-2]), 1)) for n in idx}
-    return idx, (k, k + 3), info, S
+    return idx, row, info, S
 
 
 def rally_of(serves, t):
@@ -342,17 +357,18 @@ def on_court(events, serves, places, H, switch=3.):
     return out
 
 
-def middle_places(events, idx, default):
-    """the two opposite places whose players jump in the middle of the net: works from a single set, where the front-row
-    share (default) is still a coin toss."""
-    n, c = np.zeros(3), np.zeros(3)
+def middle_places(events, idx, row):
+    """the two opposite places of the middle blockers. Two clues are added up, because in a single set each one alone can point to
+    the wrong pair: they are mostly seen in the front row (row, from learn_order), and two out of three times they jump in the
+    middle of the net, the others one time in four."""
+    v = row.copy()
     for d in events:
         e = d["event"]
         for tr in tracks(d["people"]) if e["kind"] == "action" else []:
             k = sure_number(tr); a = arms(tr, e["t"] - .55, e["t"] + .55)
             if k in idx and np.median([p["col"][0] for p in tr]) >= .22 and jumped(a, e["far"]):
-                n[idx[k] % 3] += 1; c[idx[k] % 3] += abs(a["hand"][0] - MIDDLE_X) < 150
-    k = int(((c + 1) / (n + 4)).argmax()); return (k, k + 3) if n.sum() >= 12 else default
+                v[idx[k] % 3] += np.log(.66 / .25) if abs(a["hand"][0] - MIDDLE_X) < 150 else np.log(.34 / .75)
+    k = int(v.argmax()); return k, k + 3
 
 
 def order_text(idx):

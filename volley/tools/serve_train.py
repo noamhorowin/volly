@@ -126,7 +126,7 @@ def main():
     F, Y, K = np.array([r[2] for r in rows]), np.array([r[1] for r in rows]), np.array([r[0] for r in rows])
     if not a.check:
         np.savez_compressed(a.out, frames=X.astype(np.float16), frame_y=y, frame_set=k.astype(np.int8), cands=F.astype(np.float32), cand_y=Y.astype(np.int8), cand_set=K.astype(np.int8)); print("written", a.out, round(os.path.getsize(a.out) / 1e6, 1), "MB"); return
-    print("every set read by a model that never saw it; 210 serves")
+    print("every set read by a model that never saw it;", len(G), "serves")
     for i, (n, D) in enumerate(tests.items()):
         for official in (False, True):
             r = sum(read_set(Z.calibrate([dict(c) for c in read[s, i]], (F[K != s], Y[K != s])), s, D, G, official) for s in range(5))

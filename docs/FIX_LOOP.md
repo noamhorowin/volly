@@ -160,4 +160,7 @@ Prepared for Ramat Aviv – Hapoel Bnei Shimon (22/12/2026: another hall, camera
 - **Ask for a second opinion.** The association publishes the set scores. The program counts first, then compares, then uses them.
 - **One clue is not enough.** The setter was found by who jumps before a team mate hits: 13 against 11. With who hits little and who hits on which side
   the answer no longer depends on the camera.
+- **The hand list is not sacred.** The official score showed two serves missing in it; the program had them, and was counted wrong for it.
+- **Fill the team, not the player.** Player 10 was placed by a margin of 0.8; with other serve lists his place stayed empty and he vanished for three
+  sets. Six places must belong to six players, so they are now assigned together.
 - Not solved: white or black shirts; a camera beside the net; a hall in which players hide each other most of the time.

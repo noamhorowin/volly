@@ -121,7 +121,8 @@ video ─► auto_people.py ─► people2fps.csv ─► auto_serves.py ─► s
    - *Following people*: positions and number readings together, so two players who cross do not swap names.
    - *Serving order*: learned from the numbers seen at our serves. The order moves by one place each time we win the serve back;
      all offsets between the sets are tried and the one that explains the sightings best wins. The two opposite
-     places that are mostly seen in the front row are the middle blockers.
+     places that are mostly seen in the front row and jump in the middle of the net are the middle blockers.
+   - *Six places, six players*: the places are filled jointly, not one player at a time, so nobody's place stays empty because he was read badly.
    - *Setter*: the place in the order that jumps just before a team mate hits, hits little himself, and whose opposite man hits on the right
      while the other two hit on the left. Three clues together, because any single one was close to a coin flip in another camera.
    - *Who jumped*: only the three front-row players may block or attack at the net, so they compete for the jumps; numbers decide,

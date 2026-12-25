@@ -206,22 +206,19 @@ def decode(C, target, closed=True, winner=None, min_gap=13, score=None):
 
 
 def find_sets(A, C, min_break=75):
-    """sets = blocks of serves between two changes of ends; a change without a long break is the switch inside set 5."""
+    """sets = blocks of serves between two changes of ends. In the deciding set, the last one, the teams also change ends after
+    8 points: two short blocks at the end without a long break between them are one set."""
     s = sides(A); t = A.t.values
     at = lambda x: s[min(np.searchsorted(t, x), len(s) - 1)]
-    good = [c for c in C if c["w"] > 0]; blocks = [[good[0]]]
+    good = [c for c in C if c["w"] > 0]; blocks = [[good[0]]] if good else []
     for a, b in zip(good, good[1:]):
         if at(a["t1"]) != at(b["t1"]):
             blocks.append([b])
         else:
             blocks[-1].append(b)
-    blocks = [b for b in blocks if len(b) >= 5]; S = []
-    for b in blocks:
-        x = dict(t0=b[0]["t0"] - 1, t1=b[-1]["t1"] + 1, near_us=[(b[0]["t0"] - 1, at(b[0]["t1"]) > 0)])
-        if S and x["t0"] - S[-1]["t1"] < min_break:
-            S[-1]["t1"] = x["t1"]; S[-1]["near_us"] += x["near_us"]
-        else:
-            S.append(x)
+    blocks = [b for b in blocks if len(b) >= 5]; S = [dict(t0=b[0]["t0"] - 1, t1=b[-1]["t1"] + 1, near_us=[(b[0]["t0"] - 1, at(b[0]["t1"]) > 0)]) for b in blocks]
+    if len(S) > 1 and S[-1]["t0"] - S[-2]["t1"] < min_break and len(blocks[-2]) <= 18 and len(blocks[-1]) <= 22:
+        x = S.pop(); S[-1]["t1"] = x["t1"]; S[-1]["near_us"] += x["near_us"]
     return S
 
 
