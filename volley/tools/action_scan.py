@@ -25,11 +25,12 @@ import zoom as Z                      # noqa: E402
 COLS = ["rally", "t", "cls", "conf", "team", "blue", "x1", "y1", "x2", "y2"]
 
 
-def frames(ff, video, t0, dur, fps, crop, w, h):
-    """yield (t, bgr) for one rally, cropped and scaled by ffmpeg."""
-    cx, cy, cw, ch = crop
+def frames(ff, video, t0, dur, fps, crop, w, h, base=1920):
+    """yield (t, bgr) for one rally, cut and scaled by ffmpeg. crop is in pixels of a picture that is `base` wide, whatever the real
+    size of the video: the original file of a 4K camera works like the 1080p copy."""
+    z = V.video_info(video)["width"] / base; cx, cy, cw, ch = (round(v * z) for v in crop)
     p = subprocess.Popen([ff, "-v", "error", "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", video, "-vf",
-                          f"crop={cw}:{ch}:{cx}:{cy},fps={fps},scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+                          f"fps={fps},crop={cw}:{ch}:{cx}:{cy},scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
                          stdout=subprocess.PIPE)
     k = 0; n = w * h * 3
     while True:
@@ -73,7 +74,7 @@ def scan(a):
         if i in done:
             continue
         rows = []
-        for t, img in frames(ff, video, max(0, t0 - 1), t1 - t0 + 2, a.fps, (int(X1 * s), int(Y1 * s), cw, ch), w, h):
+        for t, img in frames(ff, video, max(0, t0 - 1), t1 - t0 + 2, a.fps, (int(X1 * s), int(Y1 * s), cw, ch), w, h, 1920 * s):
             nf += 1
             r = m.predict(img, conf=a.conf, imgsz=(h, w), device=a.device or None, verbose=False)[0]
             for b, c, k in zip(r.boxes.xyxy.cpu().numpy(), r.boxes.conf.cpu().numpy(), r.boxes.cls.int().cpu().numpy()):

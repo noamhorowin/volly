@@ -1,0 +1,49 @@
+{
+ "court_corners": [
+  [
+   127.9,
+   1032.6
+  ],
+  [
+   1758.4,
+   1006.1
+  ],
+  [
+   1186.2,
+   635.8
+  ],
+  [
+   717.1,
+   642.2
+  ]
+ ],
+ "net_quad": [
+  [
+   585.0,
+   530.5
+  ],
+  [
+   1309.5,
+   521.0
+  ],
+  [
+   1311.0,
+   605.5
+  ],
+  [
+   585.5,
+   614.0
+  ]
+ ],
+ "ours_hsv": [
+  101,
+  127,
+  110,
+  40
+ ],
+ "frame_size": [
+  1920,
+  1080
+ ],
+ "note": "Netanya - Ramat Aviv, 17/12/2026, filmed by Netanya from behind the other end line (youtube hrrCGRXC42Y, 1080p)"
+}

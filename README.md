@@ -27,6 +27,7 @@ video ──► calibrate ──► track ──► identify ──► points �
 ```
 volley/            the local pipeline (no cloud services needed)
   auto.py            one command from a video to the statistics of the whole team (runs the auto_*.py steps)
+  season.py          all the matches of matches.json, one after the other (all_matches.bat: one double click)
   calibrate.py       browser page on which the court is clicked, once per match; view.py makes any camera position work
   official.py        reads the official set scores (iva.org.il) to check and correct a run
   numbers_net.py     shirt-number reader (weights/numbers.pt); looks.py learns shoes and build during the match
@@ -54,6 +55,9 @@ python auto.py --video data/match.mp4 --data data/my_match --roster auto        
 or, on Windows, drag the video onto `analyze_match.bat`. A page opens once and asks you to click the court lines; everything after that runs alone. The result is a Hebrew report of every player of your team (`stats_auto.html`):
 attacks, decoys, blocks and serves, with time, score and who won the rally. How it works:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#statistics-without-a-person-autopy); how often it is right: [docs/EVALUATION.md](docs/EVALUATION.md).
+
+Several matches? List them in `volley/matches.json` and double-click `all_matches.bat` (or run `python season.py`): it downloads them all, analyses them
+one after the other and goes on where it stopped when you start it again.
 
 ## Quick start: step by step, with a review
 

@@ -26,21 +26,21 @@ def say(text):
         LOG.write(text); LOG.flush()
 
 
-def call(*a):
-    """runs python with these arguments, shows and logs what it prints; returns its exit code."""
-    say(f"\n>> {time.strftime('%H:%M')} " + " ".join(map(str, a)) + "\n")
-    r = subprocess.Popen([sys.executable, "-W", "ignore", *map(str, a)], cwd=P, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+def call(*a, python=sys.executable):
+    """runs python with these arguments, shows and logs what it prints; returns (exit code, the end of what it printed)."""
+    say(f"\n>> {time.strftime('%H:%M')} " + " ".join(map(str, a)) + "\n"); end = ""
+    r = subprocess.Popen([python, "-W", "ignore", *map(str, a)], cwd=P, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          env=dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8"))
     text = io.IncrementalNewlineDecoder(codecs.getincrementaldecoder("utf-8")("replace"), translate=True)
     while True:
         b = r.stdout.read1(4096)
         if not b:
-            return r.wait()
-        say(text.decode(b))
+            return r.wait(), end
+        b = text.decode(b); say(b); end = (end + b)[-4000:]
 
 
 def run(*a):
-    if call(*a):
+    if call(*a)[0]:
         say(f"step failed: {a[0]}\n"); sys.exit(1)
 
 
@@ -51,30 +51,63 @@ def stay_awake():
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
 
 
-def download(url, stem):
-    """fetches the match from YouTube: 1080p to find the people, the sound (the referee's whistle) as a file of its own, and 4K for
-    numbers and arms. The 4K file is big and only needed for step 4, so it goes on in the background while the first steps run.
-    An interrupted download continues. Returns the 1080p file and a function that waits for the 4K file (1080p if there is none)."""
-    have = lambda name: next((f for f in sorted(glob.glob(os.path.join(P, name) + ".*")) if f.endswith((".mp4", ".webm", ".mkv", ".m4a", ".opus"))), None)
-    ask = lambda name, f: ["-m", "yt_dlp", "--newline", "--progress-delta", 10, "-f", f, "-o", name + ".%(ext)s", url]
+REFUSED = """
+YouTube wants a sign-in to make sure that this is not a robot, and this program does not go around that check.
+What helps: ask the person who uploaded the match for the original file, save it as  {0}.mp4  and start again.
+The analysis then begins with that file.
+"""
 
-    def fetch(name, f):
-        for again in (False, True):
-            if have(name) or again and call("-m", "pip", "install", "-q", "-U", "yt-dlp[default]"):        # an old yt-dlp is the usual reason for a failure
-                break
-            call(*ask(name, f))
-        return have(name)
+
+def have(stem):
+    """the video or sound file with this name, whatever its type."""
+    return next((f for f in sorted(glob.glob(os.path.join(P, stem) + ".*")) if f.lower().endswith((".mp4", ".mov", ".mkv", ".webm", ".m4a", ".opus"))), None)
+
+
+def downloader():
+    """the Python that runs yt-dlp. YouTube turns away a yt-dlp that is old or has no JavaScript engine, and new versions want Python 3.11
+    or later: when this program runs on an older one, the downloader gets a small environment of its own (.venv_dl), once."""
+    own = os.path.join(P, ".venv_dl", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python"))); py = sys.executable if sys.version_info >= (3, 11) else own
+    if not os.path.exists(py):
+        say("getting the downloader ready, this happens once\n")
+        for v in range(15, 10, -1):
+            try:
+                if subprocess.run([*(["py", f"-3.{v}"] if os.name == "nt" else [f"python3.{v}"]), "-m", "venv", ".venv_dl"], cwd=P, capture_output=True).returncode == 0:
+                    break
+            except OSError:
+                pass
+        if not os.path.exists(py):
+            say("Python 3.11 or newer was not found on this computer, YouTube may refuse the older downloader\n"); py = sys.executable
+    call("-m", "pip", "install", "-q", "--disable-pip-version-check", "-U", "yt-dlp[default,deno]", python=py); return py
+
+
+def download(url, stem, now=True):
+    """the match from YouTube: 1080p to find the people, the sound (the referee's whistle) as a file of its own, and 4K for numbers and
+    arms. The 4K file is big and only needed for step 4, so it goes on in the background while the first steps run. What is here already is
+    not fetched again: an interrupted download continues, and the original file from the camera, saved as <stem>.mp4, needs no download.
+    now=False: only the 1080p file and the sound. Returns the video and a function that waits for the 4K file (the video itself if there is none)."""
+    import vstats as V
+    st = dict(py=None, refused=False)
+
+    def fetch(name, f, wait=True):
+        if have(name) or st["refused"]:
+            return have(name)
+        st["py"] = st["py"] or downloader(); a = ["-m", "yt_dlp", "--newline", "--progress-delta", 10, "--ffmpeg-location", V.ffmpeg_exe(), "-f", f, "-o", name + ".%(ext)s", url]
+        if not wait:
+            return subprocess.Popen([st["py"], *map(str, a)], cwd=P, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        st["refused"] = "not a bot" in call(*a, python=st["py"])[1]; return have(name)
     if not fetch(stem, "137/bv*[height<=1080][ext=mp4]/bv*[height<=1080]"):
-        say("the video could not be downloaded, see above\n"); sys.exit(1)
-    fetch(stem + "_sound", "ba[ext=m4a]/ba"); big, best = stem + "_4k", "bv*[height<=2160]"; job = None
-    if not have(big):
-        say("the 4K file is downloading in the background\n"); job = subprocess.Popen([sys.executable, *map(str, ask(big, best))], cwd=P, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        say(REFUSED.format(stem) if st["refused"] else f"the video could not be downloaded, see above. Start again to continue, or save the match as {stem}.mp4\n"); sys.exit(1)
+    kind = V.video_info(have(stem)); big, best = stem + "_4k", "bv*[height>1080][height<=2160]"; job = None; more = kind["width"] <= 1920      # wider: the original file, with everything in it
+    if not kind["sound"]:
+        fetch(stem + "_sound", "ba[ext=m4a]/ba")
+    if now and more and not have(big) and not st["refused"]:
+        say("the 4K file is downloading in the background\n"); job = fetch(big, best, wait=False)
 
     def finish():
         if job and job.poll() is None:
             say("waiting for the 4K file\n"); job.wait()
-        if not fetch(big, best):
-            say("no 4K version: going on with 1080p, fewer shirt numbers will be readable\n")
+        if more and not fetch(big, best):
+            say("no 4K version: going on with this video, fewer shirt numbers will be readable\n")
         return have(big) or have(stem)
     return have(stem), finish
 
@@ -112,12 +145,15 @@ def main():
     ap.add_argument("--starts-mid-set", action="store_true"); ap.add_argument("--from-step", type=int, default=1)
     ap.add_argument("--scores", default="", help="optional: the official set scores, us:them, e.g. 25:15,25:18,25:22; the rallies are then made to fit them")
     ap.add_argument("--game", default="", help="optional: the match on iva.org.il (its address or the code at the end); the program's own count is checked against the official score, then corrected by it")
+    ap.add_argument("--download-only", action="store_true", help="with --url: fetch the video and the sound, analyse later")
     global LOG
     a = ap.parse_args(); d = a.data; k = a.from_step; stay_awake(); sys.stdout.reconfigure(errors="replace"); t0 = time.time()
     os.makedirs(os.path.join(P, d), exist_ok=True); LOG = open(os.path.join(P, d, "log.txt"), "a", encoding="utf-8")
     finish = lambda: a.video_hi
     if a.url:
-        a.video, finish = download(a.url, d)
+        a.video, finish = download(a.url, d, not a.download_only)
+        if a.download_only:
+            say(f"the video is here: {os.path.relpath(a.video, P)}\n"); return
     if not a.calib and a.video == ap.get_default("video"):
         a.calib = "calib.json"                                                  # the reference match
     elif not a.calib:

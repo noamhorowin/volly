@@ -19,7 +19,7 @@ Pipeline (each stage writes a file, so stages can be re-run separately):
 Auto-detection gives candidates; the 1-click review step is what makes
 the numbers trustworthy.
 """
-import argparse, json, math, os, subprocess, sys
+import argparse, functools, json, math, os, re, subprocess, sys
 from collections import Counter, defaultdict
 
 import numpy as np
@@ -72,6 +72,14 @@ def ffmpeg_exe():
     except ImportError:
         raise SystemExit("ffmpeg not found: install it, or  pip install imageio-ffmpeg")
 
+
+@functools.lru_cache(None)
+def video_info(path):
+    """width, height, hdr (10-bit phone video: its colours have to be brought back to normal) and sound of a video file."""
+    t = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", path], capture_output=True).stderr.decode("utf-8", "replace"); m = re.search(r"Video:.*?(\d{3,5})x(\d{3,5})", t)
+    return dict(width=int(m[1]) if m else 1920, height=int(m[2]) if m else 1080, hdr=bool(re.search(r"arib-std-b67|smpte2084", t)), sound="Audio:" in t)
+
+
 def hsv_frac(img_bgr, lo, hi):
     import cv2
     if img_bgr is None or img_bgr.size == 0:
@@ -117,11 +125,11 @@ def body_regions(kp, box):
 # 1. download
 # --------------------------------------------------------------------------
 def cmd_download(a):
-    import yt_dlp
-    opts = {"format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080]",
-            "outtmpl": a.out, "merge_output_format": "mp4"}
-    with yt_dlp.YoutubeDL(opts) as y:
-        y.download([a.url])
+    import auto
+    code, end = auto.call("-m", "yt_dlp", "--newline", "--progress-delta", 10, "--ffmpeg-location", ffmpeg_exe(), "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080]",
+                          "--merge-output-format", "mp4", "-o", os.path.abspath(a.out), a.url, python=auto.downloader())
+    if code:
+        raise SystemExit(auto.REFUSED.format(os.path.splitext(a.out)[0]) if "not a bot" in end else "the video could not be downloaded, see above")
     print("saved", a.out)
 
 # --------------------------------------------------------------------------

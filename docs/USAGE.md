@@ -48,6 +48,13 @@ court, also at an angle. The answer is kept as `calib.json` in the `--data` fold
 
 Everything else is worked out from the video: who serves, the score, the serving order, the middle blockers, the setter.
 
+**Several matches in one go.** Every entry of `volley/matches.json` is a match: `name` (its folder `data/<name>` and its video `data/<name>.mp4`), and, when you have
+them, `url`, `game`, `calib` and `roster`. `python season.py` (Windows: double-click `all_matches.bat`) first fetches all the videos and asks for the courts it does not know, so
+that whatever needs a person comes in the first minutes, and then analyses match after match. Start it again at any time: finished matches are skipped.
+
+**No download?** A file that is already there is never downloaded. Save the original file from the camera as `data/<name>.mp4` (any resolution, `.mov` and `.mkv` work too): when it is
+4K the close looks use it as well.
+
 | option | meaning |
 |---|---|
 | `--data` | folder of this match; use a new one for every match |
@@ -218,6 +225,7 @@ version in `volley_cloud/`.
 |---|---|
 | `ImportError: DLL load failed while importing cv2` | `pip uninstall -y opencv-python opencv-python-headless` then `pip install opencv-python-headless` |
 | `Download failure for .../yolo11s-pose.pt` | your network blocks GitHub release downloads: put the `.pt` files in `volley/` manually |
+| YouTube: `Sign in to confirm you're not a bot` | YouTube turns away an outdated downloader. The program keeps its own up to date (`.venv_dl` when your Python is older than 3.11, because new versions of yt-dlp need 3.11). If the message still comes, YouTube refuses your connection; the program tries once and stops, and does not go around the check. Ask whoever uploaded the match for the original file |
 | EasyOCR tries to download models | put them in `volley/models/ocr/` |
 | `WARNING camera moved` | re-run `calibrate` at a time after the move and use `--start` to split the run |
 | a set's score "does not look finished" | check `points.csv` around that set: usually a timeout was read as a set break, or a rally was missed (try a lower `--gap`) |
