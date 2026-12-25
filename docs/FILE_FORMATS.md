@@ -16,7 +16,6 @@ and the rest of the pipeline keeps working. Times `t` are in seconds from the st
 | `frame_size` | `[w,h]` | frame size the points were clicked on |
 | `net_quad` | 4 × `[x,y]` | the net at the antennas: top left, top right, bottom right, bottom left. Present = the camera stands somewhere else than in the reference match and `view.py` converts everything |
 | `ours_hsv` | `[h,h,s,v]` | our shirt: hue from, hue to, least saturation, least brightness (OpenCV units) |
-| `bench` | `left` / `right` | side of the picture on which the benches are |
 | `action_region` | `[x1,y1,x2,y2]` | optional: where the action model looks; worked out from the court when missing |
 
 All points are pixels of a 1920 × 1080 picture.

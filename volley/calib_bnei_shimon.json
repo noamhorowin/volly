@@ -1,9 +1,55 @@
 {
- "court_corners": [[210.5, 763.7], [959.5, 1002.3], [1673.5, 701.8], [1182.8, 648.7]],
- "net_quad": [[867.6, 519], [1506.3, 542], [1515, 640], [861, 587]],
- "ours_hsv": [100, 130, 125, 65],
- "bench": "right",
- "action_region": [160, 192, 1696, 1080],
- "frame_size": [1920, 1080],
+ "court_corners": [
+  [
+   210.5,
+   763.7
+  ],
+  [
+   959.5,
+   1002.3
+  ],
+  [
+   1673.5,
+   701.8
+  ],
+  [
+   1182.8,
+   648.7
+  ]
+ ],
+ "net_quad": [
+  [
+   867.6,
+   519
+  ],
+  [
+   1506.3,
+   542
+  ],
+  [
+   1515,
+   640
+  ],
+  [
+   861,
+   587
+  ]
+ ],
+ "ours_hsv": [
+  100,
+  130,
+  125,
+  65
+ ],
+ "action_region": [
+  160,
+  192,
+  1696,
+  1080
+ ],
+ "frame_size": [
+  1920,
+  1080
+ ],
  "note": "Ramat Aviv - Hapoel Bnei Shimon, 22/12/2026, camera at a corner of the hall. Far left corner of the court is computed from the attack lines."
 }

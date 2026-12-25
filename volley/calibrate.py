@@ -3,7 +3,7 @@
     python calibrate.py data/my_match.mp4 --out data/my_match/calib.json
 
 Opens a page in your browser with a picture from the match and asks for clicks: the crossings of the court lines that can be seen
-(four are enough, more is better), the net at both antennas, the shirts of three of our players and the side of the benches.
+(four are enough, more is better), the net at both antennas and the shirts of three of our players.
 Then it draws the whole court over the picture, so that you see whether it fits before you save. auto.py opens this page by
 itself when a match has no calibration yet. Nothing leaves the computer: the page is served by this program on 127.0.0.1.
 """
@@ -23,7 +23,7 @@ SHIRT = [(f"חולצה של שחקן שלנו, {n} מתוך 3 (אמצע הגב �
 LINES = [((0, 18), (9, 18)), ((9, 18), (9, 0)), ((9, 0), (0, 0)), ((0, 0), (0, 18)), ((0, 12), (9, 12)), ((0, 9), (9, 9)), ((0, 6), (9, 6))]
 
 
-def solve(points, frame, bench):
+def solve(points, frame):
     """points: {step number as text: [x, y] in the pixels of a 1920 wide picture}. Returns (calibration, worst error in pixels, step it belongs to)."""
     import cv2
     P = {int(k): v for k, v in points.items() if v}; f = [i for i in range(len(FLOOR)) if i in P]; n = len(FLOOR)
@@ -40,7 +40,7 @@ def solve(points, frame, bench):
             x, y = (int(v * k) for v in P[n + 4 + i]); r = max(2, int(5 * k)); c = frame[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1]
             if c.size:
                 hsv.append(np.median(cv2.cvtColor(c, cv2.COLOR_BGR2HSV).reshape(-1, 3), 0))
-    c = dict(court_corners=[[round(float(v), 1) for v in p] for p in corners], net_quad=[[round(v, 1) for v in p] for p in quad], bench=bench, frame_size=[1920, round(frame.shape[0] / k)],
+    c = dict(court_corners=[[round(float(v), 1) for v in p] for p in corners], net_quad=[[round(v, 1) for v in p] for p in quad], frame_size=[1920, round(frame.shape[0] / k)],
              net_top=[quad[0], quad[1]], net_floor_left=[round(float(v), 1) for v in at([(0, 9)])[0]], near_baseline_y=round(float(corners[:2, 1].mean()), 1), far_baseline_y=round(float(corners[2:, 1].mean()), 1))
     if hsv:
         c["ours_hsv"] = shirt_range(np.array(hsv))
@@ -60,23 +60,21 @@ body{font:17px/1.45 system-ui,Arial;margin:0;background:#12161c;color:#eef2f6}he
 button.go{background:#1f8f5f}button:disabled{opacity:.35;cursor:default}#w{position:relative;direction:ltr}#c{display:block;width:100%;cursor:crosshair}#z{position:absolute;width:210px;height:210px;border-radius:50%;border:2px solid #fff;pointer-events:none;display:none}
 #msg{color:#ffd479;max-width:230px}#msg:empty{display:none}</style><header><div id="ask"></div><span id="msg"></span><button id="back">חזרה</button><button id="skip">לא רואים</button><button data-dt="-20">תמונה מוקדמת יותר</button><button data-dt="20">תמונה מאוחרת יותר</button><button id="save" class="go" hidden>שמירה</button></header>
 <div id="w"><canvas id="c"></canvas><canvas id="z" width="210" height="210"></canvas></div><script>
-const S=__STEPS__,nF=__NF__,W=1920;let t=__T__,i=0,P={},lines=null,bench=null,im=new Image(),c=document.getElementById('c'),g=c.getContext('2d'),z=document.getElementById('z'),q=z.getContext('2d'),$=n=>document.getElementById(n);
+const S=__STEPS__,nF=__NF__,W=1920;let t=__T__,i=0,P={},lines=null,im=new Image(),c=document.getElementById('c'),g=c.getContext('2d'),z=document.getElementById('z'),q=z.getContext('2d'),$=n=>document.getElementById(n);
 function load(){im.onload=()=>{c.width=W;c.height=Math.round(W*im.naturalHeight/im.naturalWidth);draw()};im.src='/frame?t='+t}
 function dot(p,k){g.beginPath();g.arc(p[0],p[1],6,0,7);g.fillStyle=k<nF?'#ffd400':k<nF+4?'#35d0ff':'#ff6ad5';g.fill();g.lineWidth=2;g.strokeStyle='#000';g.stroke()}
 function draw(){g.drawImage(im,0,0,c.width,c.height);if(lines)lines.forEach((l,k)=>{g.beginPath();g.moveTo(...l[0]);g.lineTo(...l[1]);g.lineWidth=3;g.strokeStyle=k<7?'#ffd400':'#35d0ff';g.stroke()});for(const k in P)if(P[k])dot(P[k],+k)}
 function ask(){$('save').hidden=true;$('back').disabled=i==0;$('skip').hidden=!(i<nF||i>=nF+4&&i<S.length);
- if(i<S.length){lines=null;$('ask').innerHTML=(i+1)+' / '+(S.length+1)+' · '+S[i][0]+'<small>'+S[i][1]+(i<nF?' · הצד הקרוב = החצי של המגרש שקרוב למצלמה; שמאל וימין של שחקן בחצי הזה שמסתכל על הרשת':'')+'</small>';}
- else if(!bench){$('ask').innerHTML=(S.length+1)+' / '+(S.length+1)+' · באיזה צד של התמונה הספסלים?<small>on which side of the picture are the benches?</small> <button data-b="left">שמאל</button> <button data-b="right">ימין</button>';
-  document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{bench=b.dataset.b;ask()})}
+ if(i<S.length){lines=null;$('ask').innerHTML=(i+1)+' / '+S.length+' · '+S[i][0]+'<small>'+S[i][1]+(i<nF?' · הצד הקרוב = החצי של המגרש שקרוב למצלמה; שמאל וימין של שחקן בחצי הזה שמסתכל על הרשת':'')+'</small>';}
  else check();draw()}
-async function post(u){const r=await fetch(u,{method:'POST',body:JSON.stringify({points:P,bench,t})});return r.json()}
+async function post(u){const r=await fetch(u,{method:'POST',body:JSON.stringify({points:P,t})});return r.json()}
 async function check(){const r=await post('/check');if(r.error){$('ask').textContent=r.error;return}lines=r.lines;draw();
  $('ask').innerHTML='הקווים הצהובים יושבים על קווי המגרש, והתכולים על הרשת?<small>do the lines fit? largest error '+r.worst.toFixed(1)+' px</small>';$('msg').textContent=r.worst>8?'הנקודה הכי פחות מתאימה: '+S[r.step][0]:'';$('save').hidden=false}
 c.onclick=e=>{if(i>=S.length)return;const b=c.getBoundingClientRect();P[i]=[(e.clientX-b.left)*W/b.width,(e.clientY-b.top)*W/b.width];i++;ask()};
 c.onmousemove=e=>{const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*W/b.width,k=im.naturalWidth/W,r=26;z.style.display=i<S.length?'block':'none';
  const L=e.clientX-b.left,T=e.clientY-b.top;z.style.left=(L>b.width-250?L-235:L+25)+'px';z.style.top=(T>250?T-235:T+25)+'px';q.imageSmoothingEnabled=false;q.fillStyle='#000';q.fillRect(0,0,210,210);q.drawImage(im,(x-r)*k,(y-r)*k,2*r*k,2*r*k,0,0,210,210);
  q.strokeStyle='#ff3b3b';q.beginPath();q.moveTo(105,75);q.lineTo(105,135);q.moveTo(75,105);q.lineTo(135,105);q.stroke()};
-c.onmouseleave=()=>z.style.display='none';$('skip').onclick=()=>{P[i]=null;i++;ask()};$('back').onclick=()=>{$('msg').textContent='';if(bench&&i>=S.length){bench=null}else{i--;delete P[i]}ask()};
+c.onmouseleave=()=>z.style.display='none';$('skip').onclick=()=>{P[i]=null;i++;ask()};$('back').onclick=()=>{$('msg').textContent='';i--;delete P[i];ask()};
 document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{t=Math.max(0,t+ +b.dataset.dt);load()});
 $('save').onclick=async()=>{const r=await post('/save');$('ask').textContent=r.error||'נשמר. אפשר לסגור את הלשונית ולחזור לחלון השחור.';$('msg').textContent='';document.querySelectorAll('button').forEach(b=>b.hidden=true)};
 load();ask()</script></html>"""
@@ -113,7 +111,7 @@ def calibrate(video, out, at=None, open_page=True, port=0):
         def do_POST(self):
             q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             try:
-                c, worst, step, lines = solve(q["points"], picture(float(q["t"])), q["bench"])
+                c, worst, step, lines = solve(q["points"], picture(float(q["t"])))
             except ValueError as e:
                 return self.answer(json.dumps(dict(error=str(e))).encode())
             if self.path == "/save":

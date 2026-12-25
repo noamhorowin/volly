@@ -29,12 +29,13 @@ OURS = [100, 130, 90, 35]                       # our shirt: hue from, to, least
 
 def shirt_colors(img, b):
     import cv2
+    from view import in_colour
     x1, y1, x2, y2 = b; bw, bh = x2 - x1, y2 - y1
     c = V.crop(img, x1 + .25 * bw, y1 + .2 * bh, x2 - .25 * bw, y1 + .5 * bh)
     if c is None or c.size == 0:
         return 0., 0., 0., 0.
     q = cv2.cvtColor(c, cv2.COLOR_BGR2HSV); H, S, Vv = q[..., 0], q[..., 1], q[..., 2]
-    return (float(((H > OURS[0]) & (H < OURS[1]) & (S > OURS[2]) & (Vv > OURS[3])).mean()), float((Vv < 60).mean()),
+    return (float(in_colour(q, OURS).mean()), float((Vv < 60).mean()),
             float(((S < 70) & (Vv > 150)).mean()), float(((H > 20) & (H < 35) & (S > 130) & (Vv > 130)).mean()))
 
 

@@ -12,11 +12,10 @@ import pandas as pd
 from view import View, _map
 
 
-def people_from_ref(w, b):
-    """inverse of View.people_to_ref."""
-    b = np.asarray(b, float); m = _map(np.linalg.inv(w.ref_floor), np.c_[(b[:, 0] + b[:, 2]) / 2, b[:, 3]]); u, v = m[:, 0], m[:, 1]; ok = (u > -11) & (u < 20) & (v > -7.5) & (v < 21.4)
-    n = np.where(ok, 9 - u if w.mirror else u, u); s = np.maximum(w.px_per_m(n, v), 1) / (w.ref_k / w._depth(w.ref_floor, u, v)); f = _map(w.floor, np.c_[n, v]); W, H = (b[:, 2] - b[:, 0]) * s, (b[:, 3] - b[:, 1]) * s
-    return np.c_[f[:, 0] - W / 2, f[:, 1] - H, f[:, 0] + W / 2, f[:, 1]], ok
+def move(a, b, boxes):
+    """people in the picture of view a -> the same people in the picture of view b (feet by the floor, size by the distance), and which of them can be moved."""
+    B = np.asarray(boxes, float); m = a.uv(B); u, v = m[:, 0], m[:, 1]; ok = (u > -11) & (u < 20) & (v > -7.5) & (v < 21.4); m[~ok] = 4.5; u, v = m[:, 0], m[:, 1]
+    s = b.px_per_m(u, v) / a.px_per_m(u, v); f = _map(b.floor, m); W, H = (B[:, 2] - B[:, 0]) * s, (B[:, 3] - B[:, 1]) * s; return np.c_[f[:, 0] - W / 2, f[:, 1] - H, f[:, 0] + W / 2, f[:, 1]], ok
 
 
 def box_from_net(M, b):
@@ -28,7 +27,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--data", default="data"); ap.add_argument("--who", default=""); ap.add_argument("--serves", default="")
     ap.add_argument("--calib", default="calib.json"); ap.add_argument("--other", default="calib_bnei_shimon.json"); a = ap.parse_args(); w = View(a.other); d = a.data
     from auto_serves import calibrate, candidates, classify, net_motion, series
-    p = pd.read_csv(f"{d}/people2fps.csv"); q, ok = people_from_ref(w, p[["x1", "y1", "x2", "y2"]].values); o = p.copy(); o[["x1", "y1", "x2", "y2"]] = q; o = o[ok]; back = w.people_to_ref(o[["x1", "y1", "x2", "y2"]].values)
+    p = pd.read_csv(f"{d}/people2fps.csv"); home = View(a.calib); q, ok = move(home, w, p[["x1", "y1", "x2", "y2"]].values); o = p.copy(); o[["x1", "y1", "x2", "y2"]] = q; o = o[ok]; back, _ = move(w, home, o[["x1", "y1", "x2", "y2"]].values)
     print("people: largest error after the round trip %.2f px" % np.abs(back - p[["x1", "y1", "x2", "y2"]].values[ok]).max(), "| outside the measurable area:", int((~ok).sum()), "of", len(p))
     m = f"{d}/motion4fps.npy"; A = classify(series(p[ok], json.load(open(a.calib)))); B = classify(series(o, json.load(open(a.other))))
     print("serving formation, largest difference in probability: near %.3f far %.3f" % tuple(np.abs(A[k] - B[k]).max() for k in ("near", "far")))

@@ -42,7 +42,7 @@ python auto.py --video data/match_1080p.mp4 --video-hi data/match_4k.mp4 --data 
 ```
 
 **Once per match it asks you one thing:** where the court is. A page opens in your browser with a picture of the match; click the
-crossings of the court lines you can see (four are enough), the net at both antennas, three shirts of your team and the side of the benches.
+crossings of the court lines you can see (four are enough), the net at both antennas and three shirts of your team.
 The page then draws the court over the picture, so you see at once whether it fits. The camera may stand anywhere behind one half of the
 court, also at an angle. The answer is kept as `calib.json` in the `--data` folder.
 
@@ -95,8 +95,7 @@ Downloads with yt-dlp (best quality up to 1080p plus audio).
 Opens a page in your browser with the picture at `--at` seconds (buttons show earlier or later ones). It asks for
 1. the crossings of the court lines: corners, attack lines and centre line at both side lines; "can't see it" skips one, four are enough,
 2. the net at both antennas, top and bottom,
-3. the shirts of three players of your team (their colour tells the teams apart; white and black shirts don't work well yet),
-4. the side of the picture on which the benches are.
+3. the shirts of three players of your team (their colour tells the teams apart; white and black shirts don't work well yet).
 
 "Near" is the half close to the camera, left and right are those of a player on that half who looks at the net. At the end the court is
 drawn over the picture: if the lines don't lie on the real ones, go back and correct the point it names. Re-run it if the camera moved.

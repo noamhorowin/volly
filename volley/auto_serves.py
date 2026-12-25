@@ -260,7 +260,7 @@ def match_sets(C, S, scores, mid_set=False):
         return S
     v, best = max(found, key=lambda x: x[0])
     if best is not S:
-        print("sets of the official score:", ", ".join(f"{s['t0'] / 60:.0f}-{s['t1'] / 60:.0f} min" for s in best))
+        print("sets of the official score:", ", ".join(f"{max(0, s['t0']) / 60:.0f}-{s['t1'] / 60:.0f} min" for s in best))
     return best
 
 
