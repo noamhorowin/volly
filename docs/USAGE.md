@@ -52,6 +52,10 @@ Everything else is worked out from the video: who serves, the score, the serving
 them, `url`, `game`, `calib` and `roster`. `python season.py` (Windows: double-click `all_matches.bat`) first fetches all the videos and asks for the courts it does not know, so
 that whatever needs a person comes in the first minutes, and then analyses match after match. Start it again at any time: finished matches are skipped.
 
+**Two cameras.** Both clubs filmed the match, each from its own end line? Give the second video `"other_side_of": "<name of the first>"`. Both are analysed on their own and then
+put together: every rally comes from the camera on your side of the net, where your players are big and show their numbers, and the serves count in both. The clocks of the two videos
+are matched by the serves. Report: `data/<name of the first>/stats_both.html`; by hand: `python auto_stats.py --who data/a/who --serves data/a/serves_auto.csv --second data/b,data/b/calib.json --out data/a/stats_both.csv`.
+
 **No download?** A file that is already there is never downloaded. Save the original file from the camera as `data/<name>.mp4` (any resolution, `.mov` and `.mkv` work too): when it is
 4K the close looks use it as well.
 

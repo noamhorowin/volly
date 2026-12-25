@@ -1,4 +1,6 @@
 [
+ {"name": "netanya", "title": "Ramat Aviv - Netanya, 17/12/2026", "video": "data/game.f614.mp4", "video_hi": "data/game_4k_video.mp4", "game": "e4vwd3",
+  "calib": "calib.json", "roster": "3,4,5,7,8,10,11,13,16,28,34"},
  {"name": "bnei_shimon", "title": "Ramat Aviv - Hapoel Bnei Shimon, cup, 22/12/2026", "url": "https://www.youtube.com/watch?v=OTM0wtBkN4Y", "game": "63Rzde", "calib": "calib_bnei_shimon.json"},
  {"name": "netanya_their_side", "title": "Netanya - Ramat Aviv, 17/12/2026, filmed by Netanya from the other end line", "url": "https://www.youtube.com/watch?v=hrrCGRXC42Y", "game": "e4vwd3",
   "calib": "calib_netanya_their_side.json", "roster": "3,4,5,7,8,10,11,13,16,28,34", "other_side_of": "netanya"}

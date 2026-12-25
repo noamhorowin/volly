@@ -75,6 +75,15 @@ and the video shows that both were real. A third disagreement (12:57) was a wron
 setter right; all 29 serves of the hand list found, three invented, so the program alone counted 17:15 instead of 13:15 (with `--game` or `--scores`
 it is exact); 10 of the 12 hand-checked actions of player 5 with the right kind, one serve invented. 22 minutes on a laptop for 19 minutes of video.
 
+**A real second camera, single pictures only.** Netanya filmed the same match from the other end line (1080p, another lens, closer to the court). The video itself has not been analysed yet;
+these are pictures looked up at known moments of sets 2 and 4, where player 5 is on the far side of our own video:
+
+| step | result on their pictures |
+|---|---|
+| action model, 12 attacks and blocks of player 5 that were checked by hand | 12 of 12 found, right kind, right team |
+| shirt numbers of our players near the camera, one picture each | 13 of 13 read right (a 14th was not readable and was left open) |
+| serves, our match filmed through that lens (simulated, sets never seen by the reader) | 202–206 of 212 right, 4–7 wrong |
+
 Known gaps: receptions, digs and sets are not counted; far-side attacks without a block by the opponent leave no trace; the setter's
 own attacks are the weakest class; the first serve of a set can be counted twice while the teams wait.
 

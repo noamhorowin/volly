@@ -208,11 +208,11 @@ def court_uv(H, b):
 def seen_at_serve(serves, events, roster, H):
     """who stood where when we served: [(serve row, number, weight, log-likelihood for p = 0..5)], p = places after the
     server in the serving order (0 serves, 1-3 are front row, 4-5 are back row), and the share of front-row sightings."""
-    ev = {round(d["event"]["t"], 1): d for d in events if d["event"].get("kind") == "serve"}; out, front = [], {}
-    for i, r in enumerate(serves):
-        d = ev.get(round(float(r["t"]), 1)) if r["server"] == "us" else None
-        if d is None:
-            continue
+    ev, out, front = {}, [], {}
+    for d in events:
+        if d["event"].get("kind") == "serve":
+            ev.setdefault(round(d["event"]["t"], 1), []).append(d)
+    for i, d in ((i, d) for i, r in enumerate(serves) if r["server"] == "us" for d in ev.get(round(float(r["t"]), 1), [])):              # two of them when there are two cameras
         far = d["event"]["far"]
         for tr in tracks(d["people"]):
             if len(tr) < 2 or np.median([p["col"][0] for p in tr]) < .22:
@@ -683,8 +683,8 @@ def server_number(events, serve, candidates):
         return 0
     if len(candidates) == 1:
         return candidates[0]
-    d = next((d for d in events if d["event"].get("kind") == "serve" and abs(d["event"]["t"] - float(serve["t"])) < .06), None); s = {n: 0. for n in candidates}
-    for tr in tracks(d["people"]) if d else []:
+    s = {n: 0. for n in candidates}
+    for tr in (tr for d in events if d["event"].get("kind") == "serve" and abs(d["event"]["t"] - float(serve["t"])) < .06 for tr in tracks(d["people"])):
         if np.median([p["col"][0] for p in tr]) >= .22:
             v, c = evidence(tr, candidates)
             for n in candidates:
@@ -779,6 +779,41 @@ def discover_roster(events, least=5):
     return {k: len(v) for k, v in sorted(n.items()) if len(v) >= max(least, .01 * len(events))}
 
 
+# ---------------------------------------------------------------- two cameras
+def clocks(serves, other):
+    """seconds between the clocks of two videos of one match (other minus this one): the difference that most serves of the same team agree on."""
+    d = np.sort([float(b["t"]) - float(a["t"]) for a in serves for b in other if a["server"] == b["server"]]); n = np.searchsorted(d, d + 2) - np.arange(len(d)); k = int(n.argmax())
+    return float(np.median(d[k:k + n[k]])), int(n[k])
+
+
+def two_cameras(events, serves, second, other):
+    """the same match filmed from both end lines. Every rally is taken from the camera on our side of the net, where our players are big and
+    show their numbers; the serves count in both. serves, events: first video, whose clock and score are kept. second, other: the second one."""
+    shift, agree = clocks(serves, other); t = np.array([float(r["t"]) for r in other]) - shift; end = np.array([float(r["next_t"]) for r in other]) - shift
+    print(f"second camera: its clock is {shift:.1f} s ahead, {agree} of {len(serves)} serves agree")
+    if agree < .6 * min(len(serves), len(other)):
+        print("the two videos don't show the same match, or one of them was read badly: only the first one is used"); return events
+    ours = [r["near"] == "us" for r in serves]; seen = [bool(((t < float(r["t"]) + 4) & (end > float(r["t"]) + 4)).any()) for r in serves]; away = [i for i in range(len(serves)) if not ours[i] and seen[i]]; T = np.array([float(r["t"]) for r in serves]); out = []
+    for d in events:
+        if d["event"]["kind"] == "serve" or not d["event"]["far"] or rally_of(serves, d["event"]["t"]) not in away:
+            out.append(d)
+    for d in second:
+        e = d["event"]; move = shift
+        if e["kind"] == "serve":                                            # the same serve has exactly the same time in both
+            i = int(np.abs(T - (e["t"] - shift)).argmin())
+            if abs(T[i] - (e["t"] - shift)) > 4:
+                continue
+            move = e["t"] - T[i]
+        elif e["far"] or rally_of(serves, e["t"] - shift) not in away:
+            continue
+        for k in ("t", "t0", "t1"):
+            e[k] -= move
+        for p in d["people"]:
+            p["t"] -= move
+        d["balls"] = [(q[0], q[1] - move, *q[2:]) for q in d["balls"]]; out.append(d)
+    n = sum(d["event"]["kind"] == "action" for d in out); m = sum(d["event"]["kind"] == "action" and d["event"]["far"] for d in out); print(f"{len(away)} rallies are taken from the second camera; {n} moments at the net, {m} of them still only from across the net"); return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--who", default="data/who", help="folder(s) written by auto_who.py, comma separated"); ap.add_argument("--serves", default="data/serves_auto.csv")
@@ -786,10 +821,13 @@ def main():
     ap.add_argument("--order", default="", help="optional: the serving order, e.g. 10,7/3,8/34,5,16/13,11/28; learned from the video when left out")
     ap.add_argument("--middles", default="", help="optional: places of the two middle blockers in --order (0-5), e.g. 0,3")
     ap.add_argument("--calib", default="calib.json"); ap.add_argument("--out", default="data/stats_auto.csv")
-    ap.add_argument("--clips", default="", help="video to cut a short clip of every action of --player from"); a = ap.parse_args()
+    ap.add_argument("--clips", default="", help="video to cut a short clip of every action of --player from")
+    ap.add_argument("--second", default="", help="the same match filmed from the other end line: its --data folder and calibration, e.g. data/netanya_their_side,calib_netanya_their_side.json"); a = ap.parse_args()
     from view import View; import vstats as V
     global TAPE_Y, MIDDLE_X
     calib = json.load(open(a.calib)); TAPE_Y = calib.get("net_tape_y", TAPE_Y); MIDDLE_X = calib.get("net_middle_x", MIDDLE_X); events = load(a.who, View(calib)); serves = list(csv.DictReader(open(a.serves)))
+    if a.second:
+        d, c = a.second.split(","); events = two_cameras(events, serves, load(os.path.join(d, "who"), View(c)), list(csv.DictReader(open(os.path.join(d, "serves_auto.csv")))))
     if a.roster == "auto":
         found = discover_roster(events); print("shirt numbers read in the match (events):", found)
     ROSTER[:] = list(found) if a.roster == "auto" else [int(n) for n in a.roster.split(",")]; learned = learn_looks(events); print("looks learned from readable numbers:", learned)

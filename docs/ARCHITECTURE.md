@@ -128,6 +128,8 @@ video ─► auto_people.py ─► people2fps.csv ─► auto_serves.py ─► s
    - *Who jumped*: only the three front-row players may block or attack at the net, so they compete for the jumps; numbers decide,
      and what the shirts don't show is settled by elimination and by the place along the net.
    - *Attack or block*, *decoy*, *result*: short rules, each written next to the code.
+   - *Two cameras* (`--second`): a second video from the other end line replaces the far side. `clocks()` finds the time between the two videos from the
+     serves, `two_cameras()` takes every rally from the camera on our side of the net.
 
 Accuracy is measured with `tools/auto_eval.py` against lists that were checked by hand; see [EVALUATION.md](EVALUATION.md).
 
@@ -157,5 +159,5 @@ These are the most useful places to contribute, in rough order of impact:
    stronger shoe and shorts cues.
 4. **Formation templates** come from coaching knowledge, not data. They should be fitted on a labelled match.
 5. **Speed on CPU.** About 1–2 s per frame. Batching, ONNX/OpenVINO export or a smaller far-side model would help.
-6. **Single camera.** The far side is small and partly hidden by the net. Syncing a second upload of the same match
-   (for example the opponent's camera) by audio would fix this.
+6. **Single camera.** The far side is small and partly hidden by the net. A second upload from the other end line fixes this (`auto_stats.py --second`); with one camera
+   the far side stays the weaker half.
